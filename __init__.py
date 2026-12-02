@@ -1,0 +1,22 @@
+"""Einstein-Harness — 组织化 AI 智能体运行框架。
+
+版本规范（老板 2026-12-02 定）：
+- 0.x.y 阶段：0.0.x = MVP 内核轮次，0.1.x = 生态补全（MCP/浏览器/沙箱/调度…），0.2.x = 接口层（ACP/多模态/Bundle/WebUI）
+- 1.0.0 = 商业化发布门槛（全部冒烟+红队回归+压测达标+对外文档齐）
+- 每次功能合并 minor+1；修 bug patch+1；破坏性变更须经老板批
+"""
+
+__version__ = "0.2.2"
+
+VERSION_HISTORY = [
+    ("0.0.1", "2026-12-02", "MVP R1：内核/分支会话/无损压缩/亿忆/守门（8项冒烟）"),
+    ("0.0.2", "2026-12-02", "MVP R2：编排/观测/真实LLM后端（12项冒烟）"),
+    ("0.0.3", "2026-12-02", "MVP R3：L4组织层/事件总线/写作天团真实负载（15项冒烟）"),
+    ("0.0.4", "2026-12-02", "MVP R4：L5指挥层/硬压测/文档化（17项冒烟）"),
+    ("0.0.5", "2026-12-02", "红队核查：P0x2+P1x3+P2修复，红队回归12项锁死"),
+    ("0.0.6", "2026-12-02", "拍板①③：graph guard钩子+README许可措辞"),
+    ("0.1.0", "2026-12-02", "生态补全启动：MCP工具加载/浏览器子代理/Docker沙箱/调度器/并行池/CodeMode"),
+    ("0.2.1", "2026-12-02", "接口层五大件（C路）：ACP服务端/Wire协议/多模态/Bundle四级叠加/WebUI + pip打包(eh CLI) + 冒烟扩到24项"),
+    ("0.2.1", "2026-12-02", "生态接入三大件（B路补全）：mcptools MCP工具池(stdio+streamable HTTP, 守门三档覆盖)+browser Playwright子代理(只读/接管双模式)+sandbox_docker(provider接口+诚实降级)；冒烟扩到28项全绿"),
+    ("0.2.2", "2026-12-02", "时间层与主动性三大件（B路 0.1.x）：schedule三层调度器(heartbeat30min可配+cron JSONL持久恢复+bus触发器，每层动作过守门) + orchestrate.parallel Send动态并行(运行时N worker+独立EventLog+append汇聚+失败隔离+预算上限) + core.code_mode CodeAct(AST白名单禁import os/sys/subprocess/eval/exec/open+受限执行器+代码执行过守门双审计)；冒烟扩到31项全绿 + B5/B6/B7压测"),
+]

@@ -1,0 +1,13 @@
+'# launchd 生产服务注册表（D形态）': null
+generated: '2026-11-26'
+baseline_total: 44
+services:
+- label: ai.einsteinos.elsa-ocr
+  type: launchd
+  baseline_count: 1
+- label: ai.einsteinos.doc-pipeline
+  type: launchd
+  baseline_count: 1
+- label: ai.einsteinos.daily-crawl
+  type: launchd
+  baseline_count: 1

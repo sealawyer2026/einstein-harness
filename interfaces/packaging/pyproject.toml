@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "einstein-harness"
+version = "0.2.2"
+description = "组织化 AI 智能体运行框架 — Einstein-Harness（六层架构 + 生态接入 + 接口层）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "Einstein-OS" }]
+keywords = ["agent", "orchestration", "acp", "wire-protocol", "multimodal", "bundles"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development :: Libraries :: Application Frameworks",
+]
+# 运行时强依赖：pyyaml（org.registry/bundles）+ pydantic（core.events 事件链）；其余全部标准库优雅降级
+dependencies = ["pyyaml>=5.4", "pydantic>=2.0"]
+
+[project.optional-dependencies]
+vision = []          # vision 走 providers.openai_compat（标准库 urllib），无额外依赖
+build = ["build", "wheel"]
+
+[project.scripts]
+eh = "interfaces.cli:main"
+
+[tool.setuptools]
+packages = [
+  "interfaces",
+  "interfaces.packaging",
+  "core", "session", "memory", "guard", "orchestrate", "observe",
+  "org", "bus", "cockpit", "workload", "providers", "bench",
+]
+include-package-data = true
+
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.jsonl"]

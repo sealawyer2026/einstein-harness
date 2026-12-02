@@ -1,0 +1,27 @@
+'# ACP HTTP 端点注册表（C形态）': null
+generated: '2026-11-26'
+endpoints:
+- id: demo_emotion
+  name: 情绪疏导师
+  dept: 心理与情感事业部
+  port: 19082
+  endpoint: /ask
+  method: POST
+  trust: 0.85
+  type: professional
+- id: psy_relationship
+  name: 关系顾问
+  dept: 心理与情感事业部
+  port: 19082
+  endpoint: /ask
+  method: POST
+  trust: 0.85
+  type: professional
+- id: psy_family
+  name: 亲子沟通顾问
+  dept: 心理与情感事业部
+  port: 19082
+  endpoint: /ask
+  method: POST
+  trust: 0.85
+  type: professional

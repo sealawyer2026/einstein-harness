@@ -1,0 +1,16 @@
+generated: example-only
+agents:
+- id: einstein
+  form: A-resident
+  name: 爱因斯坦
+- id: bohr
+  form: A-resident
+  name: 玻尔
+- id: coding-agent-01
+  form: B-sector
+  name: 架构师·立本
+  dept: AI编程事业部
+- id: coding-agent-02
+  form: B-sector
+  name: 工程师·写实
+  dept: AI编程事业部

@@ -1,0 +1,54 @@
+# 写作天团注册表（Einstein-Harness workload/ · B-sector 形态）
+# T0 注册法则：天团成员必须在此登记，构建时未注册即拒绝。
+# 依据 collab-v2：B 形态 sector Agent，主 Agent einstein 为法定代理人。
+generated: '2026-12-02'
+agents:
+- id: wenxin
+  name: 文心
+  form: B-sector
+  dept: 写作天团
+  runtime: einstein-harness
+  delegated_by: einstein
+  capabilities: 主创写手：起草与修复产品文案
+- id: shiyi
+  name: 拾遗
+  form: B-sector
+  dept: 写作天团
+  runtime: einstein-harness
+  delegated_by: einstein
+  capabilities: 素材拾遗：事实核查与素材补充批注
+- id: qingyan
+  name: 青砚
+  form: B-sector
+  dept: 写作天团
+  runtime: einstein-harness
+  delegated_by: einstein
+  capabilities: 润色砚台：文字修辞润色
+- id: jinghu
+  name: 镜湖
+  form: B-sector
+  dept: 写作天团
+  runtime: einstein-harness
+  delegated_by: einstein
+  capabilities: 质量查验：照出事实与表达问题；BLOCKING 回写手
+- id: xueyi
+  name: 雪衣
+  form: B-sector
+  dept: 写作天团
+  runtime: einstein-harness
+  delegated_by: einstein
+  capabilities: 受众共情：情感温度与受众视角
+- id: dieyu
+  name: 叠玉
+  form: B-sector
+  dept: 写作天团
+  runtime: einstein-harness
+  delegated_by: einstein
+  capabilities: 亮点打磨：视觉化与记忆点
+- id: shouzhuo
+  name: 守拙
+  form: B-sector
+  dept: 写作天团
+  runtime: einstein-harness
+  delegated_by: einstein
+  capabilities: 终检守门：大巧若拙，握终检否决权

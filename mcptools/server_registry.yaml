@@ -1,0 +1,78 @@
+# server_registry.yaml — MCP 工具池注册表（v1.4 设计文档 L1「MCP 工具池」落点）
+#
+# 两个真实可用的参考 server：
+#   filesystem  — 官方 @modelcontextprotocol/server-filesystem（npx, stdio）
+#                 本机已验证：npx 11.20.0 / node v26.13.1 可拉起
+#   fetch       — mcp-server-fetch（uvx, stdio）官方 fetch server 的 PyPI 包
+#                 本机已验证：uvx 可解析并拉起（npx 侧无官方 fetch 包，如实走 uvx）
+#
+# 纪律：
+# - 加载 ≠ 放行。这里只声明「怎么连、默认危险级」；每次调用仍走 guard 三档权限。
+# - default_danger 是该 server 未单独标注工具的兜底标签；read_only 档下所有
+#   变更类工具会被守门拦成 ASK/DENY。
+# - tool_danger 可对单个工具覆盖标签；exclude_tools 在加载期直接剔除。
+# - MCPHost 支持环境变量展开：${VAR} 形式的值在加载时从进程环境读取。
+
+version: 1
+
+# 传给 filesystem server 的受权目录（只允许这些根下的读写）
+workspace_roots:
+  - ./var/mcp-ws
+
+servers:
+  # ---------------------------------------------------------------
+  # 1) filesystem @ npx（stdio transport）— 官方参考实现
+  # ---------------------------------------------------------------
+  filesystem:
+    transport: stdio
+    command: npx
+    args:
+      - -y
+      - "@modelcontextprotocol/server-filesystem"
+      - ./var/mcp-ws
+    default_danger: workspace_write
+    tool_danger:
+      # 显式只读工具
+      read_file: read_only
+      read_text_file: read_only
+      read_media_file: read_only
+      read_multiple_files: read_only
+      list_directory: read_only
+      list_directory_with_sizes: read_only
+      directory_tree: read_only
+      search_files: read_only
+      get_file_info: read_only
+      list_allowed_directories: read_only
+      # 显式高危
+      move_file: workspace_write
+      edit_file: workspace_write
+    exclude_tools: []
+    enabled: true
+
+  # ---------------------------------------------------------------
+  # 2) fetch @ uvx（stdio transport）— 网页抓取（只读网络出口）
+  #    说明：官方 fetch server 是 Python 包，npm 上无官方版 → 走 uvx。
+  #    raw 参数让它跟随 URL 重定向转 markdown，防 SSRF 由守门层管。
+  # ---------------------------------------------------------------
+  fetch:
+    transport: stdio
+    command: uvx
+    args:
+      - mcp-server-fetch
+    default_danger: read_only
+    tool_danger: {}
+    exclude_tools: []
+    enabled: true
+
+  # ---------------------------------------------------------------
+  # 3) http transport 示例（streamable HTTP）— 默认关闭
+  #    起一个本地/远端 MCP HTTP server 后把 url 换成真实地址并 enabled: true。
+  # ---------------------------------------------------------------
+  example_http:
+    transport: http
+    url: http://127.0.0.1:8391/mcp
+    headers: {}
+    default_danger: workspace_write
+    tool_danger: {}
+    exclude_tools: []
+    enabled: false
