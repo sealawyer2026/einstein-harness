@@ -1,5 +1,7 @@
 # Einstein-Harness
 
+![Einstein-Harness](assets/banner.png)
+
 > 全球首个「组织化」AI 智能体运行框架 —— 28 项冒烟全绿（C路接口层五大件 18-24 + B路生态 25-28）、四项硬压测有数据。
 > 版本：0.2.1（VERSION 文件+__init__.__version__+pyproject 三处同步单一事实源）
 > 设计文档：`docs/DESIGN-全量合成版.md`

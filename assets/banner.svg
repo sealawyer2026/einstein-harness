@@ -1,0 +1,29 @@
+<svg width="1280" height="400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0e1a"/>
+      <stop offset="100%" stop-color="#141b33"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%">
+      <stop offset="0%" stop-color="#4f8cff"/>
+      <stop offset="100%" stop-color="#9b6cff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1280" height="6" fill="url(#accent)"/>
+  <text x="80" y="120" font-family="Helvetica, Arial, sans-serif" font-size="58" font-weight="bold" fill="#ffffff">Einstein-Harness</text>
+  <text x="80" y="180" font-family="Helvetica, Arial, sans-serif" font-size="30" fill="#8fa3d0">组织化 AI 智能体运行框架</text>
+  <text x="80" y="230" font-family="Helvetica, Arial, sans-serif" font-size="24" fill="#5d6f9e">Organized AI Agent Harness</text>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#a8b8e0">
+    <text x="80" y="310">📎 无损上下文协议</text>
+    <text x="360" y="310">🛡️ Sentinel 守门</text>
+    <text x="600" y="310">🏢 实体注册表</text>
+    <text x="840" y="310">🔌 MCP / ACP / Bundle</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#4f8cff">
+    <text x="80" y="355">Lossless Context</text>
+    <text x="360" y="355">Gatekeeper Duo</text>
+    <text x="600" y="355">Entity Registry</text>
+    <text x="840" y="355">Ecosystem Native</text>
+  </g>
+</svg>
