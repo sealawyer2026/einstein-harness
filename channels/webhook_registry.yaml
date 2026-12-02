@@ -1,0 +1,44 @@
+# webhook_registry.yaml — EH 通道层注册表（0.3.0）
+#
+# 纪律（与 mcptools/server_registry.yaml 同哲学）：
+# - 这里只声明「通道怎么连、密钥从哪个环境变量读」；密钥值永不入库。
+#   真实值运行时从进程环境读取：EH_FEISHU_WEBHOOK_URL / EH_FEISHU_SECRET / ...
+# - 外发消息 = workspace_write 级动作：回复/推送前统一过 guard 守门 + append-only 审计
+#   （channels/channel_audit.jsonl）。加载 ≠ 放行。
+# - group_trigger: mention = 群聊被 @ 才触发；always = 群聊全答（私聊永远直答）。
+# - signature_max_age_seconds: 回调时间戳新鲜度（重放保护）。
+
+version: 1
+
+defaults:
+  transport: webhook
+  group_trigger: mention
+  reply_gate_tier: workspace_write
+  signature_max_age_seconds: 300
+
+channels:
+  # ---------------------------------------------------------------
+  # 1) 飞书（开放平台事件订阅 + 自定义机器人 webhook）
+  #    事件订阅回调 URL: https://<your-host>/feishu/callback
+  #    加密回调需 pip install cryptography（缺失显式报错，不静默明文）
+  # ---------------------------------------------------------------
+  feishu:
+    webhook_url_env: EH_FEISHU_WEBHOOK_URL     # https://open.feishu.cn/open-apis/bot/v2/hook/<token>
+    secret_env: EH_FEISHU_SECRET               # 机器人「签名校验」密钥（可空=不签名）
+    encrypt_key_env: EH_FEISHU_ENCRYPT_KEY     # 事件订阅 Encrypt Key（可空=明文回调）
+    verification_token_env: EH_FEISHU_VERIFICATION_TOKEN
+    bot_id_env: EH_FEISHU_BOT_OPEN_ID          # 群聊 @ 精确匹配（可空=任意 mention 触发）
+    group_trigger: mention
+    signature_max_age_seconds: 300
+    reply_gate_tier: workspace_write
+
+  # ---------------------------------------------------------------
+  # 2) 钉钉（企业内部机器人 + 自定义机器人 webhook，与飞书同构）
+  #    事件回调 URL: https://<your-host>/dingtalk/callback
+  # ---------------------------------------------------------------
+  dingtalk:
+    webhook_url_env: EH_DINGTALK_WEBHOOK_URL   # https://oapi.dingtalk.com/robot/send?access_token=<token>
+    secret_env: EH_DINGTALK_SECRET             # 机器人「加签」SEC 密钥（可空=不加签）
+    group_trigger: mention
+    signature_max_age_seconds: 3600            # 钉钉官方口径：偏差 > 1h 拒绝
+    reply_gate_tier: workspace_write

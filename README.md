@@ -4,8 +4,8 @@
 
 [English](docs/README-en.md) | **中文**
 
-> 全球首个「组织化」AI 智能体运行框架 —— 28 项冒烟全绿（C路接口层五大件 18-24 + B路生态 25-28）、四项硬压测有数据。
-> 版本：0.2.1（VERSION 文件+__init__.__version__+pyproject 三处同步单一事实源）
+> 全球首个「组织化」AI 智能体运行框架 —— 33 项冒烟全绿（接口层 18-24 + 生态 25-31 + 通道/兼容层 32-33）、四项硬压测有数据。
+> 版本：0.3.0（VERSION 文件+__init__.__version__+pyproject 三处同步单一事实源）
 > 设计文档：`docs/DESIGN-全量合成版.md`
 > 红线：不复制任何框架代码，只吸收思想（Pi / Kosong / OpenHands / Letta / Muse Sentinel / DSH / LangGraph / OpenAI Agents SDK）。
 
@@ -82,6 +82,18 @@
 │  web_server    Web UI 零依赖（http.server :8901）                   │
 │                看板页/任务页/审批页 + JSON API + 四动词干预          │
 │  cli.py        eh serve/run/dashboard/install-bundle（pip 入口）    │
+│ channels/  通讯通道层（0.3.0 新增）                                │
+│  feishu_channel  飞书：事件订阅 webhook + AES 加密回调 + challenge    │
+│                  群聊@触发/私聊直答 + event_id 幂等 + 出站加签        │
+│  dingtalk_channel 钉钉：加签验签 + 时间戳新鲜度 + 群@剥离（同构）      │
+│  webhook_registry.yaml 通道声明式配置（值=环境变量名，密钥零入库）     │
+│  纪律：外发 = workspace_write 级动作，统一过守门+审计，默认 fail-closed│
+├─────────────────────────────────────────────────────────────────┤
+│ compat/  生态兼容层（0.3.0 新增）                                   │
+│  dsh_converter  DSH cordis.patch.yml → EH bundle 骨架               │
+│                  声明层可装可 resolve；TS 逻辑 external 标注待人工    │
+│                  +MCP 桥接建议；!!js 容错降级字符串，永不执行         │
+├─────────────────────────────────────────────────────────────────┤
 │ 横向 bench/  压测层（本轮新增）                                    │
 │  四项硬压测：并发会话/事件链10万/50节点大图/千条无损压缩             │
 │  框架不能当第二个黑盒——性能也必须可测量                             │
@@ -103,6 +115,8 @@
 | 守门 | `guard/` | 提议≠放行 + 三档权限 + 审批卡片 | #3 #8 |
 | 观测 | `observe/` | trace/span + 轨迹重放分叉 | #12 |
 | 压测 | `bench/` | 四项硬数据，拒绝黑盒 | #17 |
+| 通道 | `channels/` | 飞书/钉钉 webhook 双通道 + 外发过守门 | #32 |
+| 兼容 | `compat/` | DSH cordis 补丁 → EH bundle（声明层可装） | #33 |
 
 ## 系统要求
 
@@ -126,10 +140,10 @@
 
 ```bash
 cd einstein-harness（本仓库）
-python3 smoke.py                  # 28 项冒烟，全绿即健康（<60s）
+python3 smoke.py                  # 33 项冒烟，全绿即健康（<90s）
 python3 -m bench.bench            # 标准档压测，出 markdown 报告
 python3 -m bench.bench --quick    # 快速档（冒烟内嵌同款）
-python3 -m pytest tests/ -q       # 单元测试 43 项
+python3 -m pytest tests/ -q       # 单元测试 66 项
 python3 workload/run_crew_demo.py # 真实 LLM 跑写作天团（需 API key）
 ```
 
@@ -163,6 +177,60 @@ prov, real, why = create_sandbox()      # docker 不可用时诚实降级 (real=
 h = prov.start(image="alpine:latest", cpus=0.5, memory_mb=128)
 print(prov.exec(h, "echo hi && id -u").stdout)   # 非-root、无网络、可销毁
 prov.stop(h)
+```
+
+### 通讯通道：飞书 / 钉钉双通道（0.3.0）
+
+```python
+import sys; sys.path.insert(0, ".")
+from channels import load_channel_registry, ChannelManager
+from channels.feishu_channel import FeishuChannel
+from channels.dingtalk_channel import DingtalkChannel
+from core.loop import GateDecision, AgentLoop
+from core.agent import Agent, AgentSpec, EchoBackend
+from core.tools import default_toolbox
+from core.events import EventLog
+
+reg = load_channel_registry("channels/webhook_registry.yaml")
+feishu_cfg = reg["channels"]["feishu"]   # 密钥从环境变量读：EH_FEISHU_WEBHOOK_URL / EH_FEISHU_SECRET / …
+
+# EH loop 是唯一回答者（EchoBackend 离线示例；生产换 providers 真模型）
+def responder(msg):
+    agent = Agent(spec=AgentSpec(name="im-bot", instructions="答复用户"),
+                  backend=EchoBackend([{"text": f"收到: {msg.text}"}]),
+                  toolbox=default_toolbox(), workspace=".")
+    return AgentLoop(agent, EventLog("runs/channel.jsonl")).run(msg.text).final_text
+
+sent = []
+mgr = ChannelManager(
+    transports={"feishu": lambda url, p: (sent.append(p), __import__("channels.base", fromlist=["TransportResult"]).TransportResult(True, 200, "{}", url))[1]},
+    gate=lambda a, g, c: GateDecision(verdict="allow", reason="workspace_write 放行"),
+    audit_path="channels/channel_audit.jsonl")
+
+feishu = FeishuChannel(feishu_cfg, mgr, responder)
+print(feishu.handle_callback({"type": "url_verification", "challenge": "abc"}))  # → {"challenge": "abc"}
+# 消息事件（群聊被 @ 触发 / 私聊直答 / event_id 幂等 / AES 加密回调可选）
+r = feishu.handle_callback({"header": {"event_type": "im.message.receive_v1", "event_id": "e1", "token": ""},
+                            "event": {"sender": {"sender_id": {"open_id": "ou_x"}},
+                                       "message": {"chat_type": "p2p", "chat_id": "oc_x",
+                                                    "content": '{"text":"你好EH"}'}}})
+# → {"ok": True, "reply": {"ok": True, "sent": True, ...}}   外发已过守门+审计
+
+dingtalk = DingtalkChannel(reg["channels"]["dingtalk"], mgr, responder)   # 同构：加签验签+时间戳新鲜度
+```
+
+纪律：外发消息 = workspace_write 级动作——统一过 guard 守门（默认 fail-closed ASK，审批后放行），
+决策落 `channels/channel_audit.jsonl`；密钥只从环境变量读，注册表里只有变量名。
+
+### DSH 补丁转换器：cordis.patch.yml → EH bundle（0.3.0）
+
+```python
+import sys; sys.path.insert(0, ".")
+from compat.dsh_converter import convert_file
+
+bundle_dir = convert_file("cordis.patch.yml", bundle_name="my-dsh", out_dir="./bundles")
+# → bundles/my-dsh/bundle.yaml        声明层：BundleRegistry.add_dir 直接可装可 resolve 可 apply
+# → bundles/my-dsh/external_logic.md  逻辑层：external 标注 + MCP 桥接建议（TS 逻辑不翻译不复制）
 ```
 
 ### 30 行跑通「任务 → 守门 ASK → 老板放行 → 看板 + 战报」
@@ -247,8 +315,10 @@ einstein-harness/
 ├── browser/         # L1 生态：Playwright 浏览器子代理（只读/接管双模式）
 ├── sandbox_docker/  # L1 生态：Docker 沙箱信任边界（不可用诚实降级 Process）
 ├── providers/       # 真实 LLM 后端（智谱/DeepSeek/OpenAI 兼容）
-├── tests/           # pytest 单元测试（指挥层 7 项）
-├── smoke.py         # 28 项冒烟（exit 0 = 全绿）
+├── channels/        # 0.3.0 通道层：飞书/钉钉 webhook 双通道（签名/加密/@触发/守门外发）
+├── compat/          # 0.3.0 兼容层：DSH cordis.patch.yml → EH bundle 转换器
+├── tests/           # pytest 单元测试（指挥层/红队/调度/并行/通道/转换器 66 项）
+├── smoke.py         # 33 项冒烟（exit 0 = 全绿）
 └── DESIGN.md        # 设计决策记录（ADR 式）
 ```
 
@@ -260,4 +330,6 @@ einstein-harness/
 - ✅ 本轮：L5 指挥层 + 硬压测 + 文档化（round 4）
 - ✅ 0.2.0（C路）：接口层五大件——ACP 服务端/Wire 协议/多模态/Bundle 四级叠加/WebUI + pip 打包（eh CLI）
 - ✅ 0.2.1（B路）：生态接入三大件——mcptools MCP 工具池（stdio+streamable HTTP）/ browser Playwright 子代理 / sandbox_docker Docker 沙箱（诚实降级）
-- ⏭ 下一步：调度器+并行池收口、A2A 远程实体、OTel 导出、Scheduled Dreaming
+- ✅ 0.2.2（B路）：时间层与主动性三大件——schedule 调度器（heartbeat/cron/触发器三层全过守门）/ orchestrate.parallel Send 动态并行 / core.code_mode CodeAct（AST 白名单）
+- ✅ 0.3.0：通讯通道层（channels/ 飞书+钉钉 webhook 双通道：签名/加密回调/群聊@触发/外发过守门）+ 生态兼容层（compat/dsh_converter：DSH cordis.patch → EH bundle，声明层可装逻辑层 external 待人工）+ PyPI 0.3.0 发包就绪
+- ⏭ 下一步：A2A 远程实体、OTel 导出、Scheduled Dreaming、通道层更多平台（Slack/WhatsApp）

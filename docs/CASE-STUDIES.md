@@ -153,7 +153,7 @@ python3 -m bench.bench --quick    # quick tier (same as embedded in smoke)
 # Case 1: the Writing Crew (needs a real LLM API key)
 python3 workload/run_crew_demo.py
 # Offline deterministic smoke:
-python3 smoke.py                  # 31 checks, all green (includes the 7-agent chain)
+python3 smoke.py                  # 33 checks, all green (includes the 7-agent chain)
 ```
 
 > The Case-1 business output (the novel) stays private and is not shipped with the repo; the orchestration structure, SOP, and registry config are fully open-sourced under `workload/` — run them, fork them, remake them.

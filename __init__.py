@@ -6,7 +6,7 @@
 - 每次功能合并 minor+1；修 bug patch+1；破坏性变更须经老板批
 """
 
-__version__ = "0.2.2"
+__version__ = "0.3.0"
 
 VERSION_HISTORY = [
     ("0.0.1", "2026-12-02", "MVP R1：内核/分支会话/无损压缩/亿忆/守门（8项冒烟）"),
@@ -19,4 +19,5 @@ VERSION_HISTORY = [
     ("0.2.1", "2026-12-02", "接口层五大件（C路）：ACP服务端/Wire协议/多模态/Bundle四级叠加/WebUI + pip打包(eh CLI) + 冒烟扩到24项"),
     ("0.2.1", "2026-12-02", "生态接入三大件（B路补全）：mcptools MCP工具池(stdio+streamable HTTP, 守门三档覆盖)+browser Playwright子代理(只读/接管双模式)+sandbox_docker(provider接口+诚实降级)；冒烟扩到28项全绿"),
     ("0.2.2", "2026-12-02", "时间层与主动性三大件（B路 0.1.x）：schedule三层调度器(heartbeat30min可配+cron JSONL持久恢复+bus触发器，每层动作过守门) + orchestrate.parallel Send动态并行(运行时N worker+独立EventLog+append汇聚+失败隔离+预算上限) + core.code_mode CodeAct(AST白名单禁import os/sys/subprocess/eval/exec/open+受限执行器+代码执行过守门双审计)；冒烟扩到31项全绿 + B5/B6/B7压测"),
+    ("0.3.0", "2026-12-02", "通讯通道层 + 生态兼容层：channels/ 飞书(事件订阅webhook+AES加密回调+群聊@触发/私聊直答+event_id幂等)+钉钉(加签验签+时间戳新鲜度)双通道同构(webhook_registry.yaml声明式配置，密钥只从环境变量读，外发=workspace_write级过守门+ASK审批闭环+append-only审计) + compat/dsh_converter DSH cordis.patch.yml→EH bundle骨架转换器(声明层可装可resolve可apply，TS逻辑external标注+MCP桥接建议，!!js容错不执行) + PyPI 0.3.0发包就绪(metadata完整化/MIT对齐) + 冒烟扩到33项全绿"),
 ]

@@ -4,34 +4,68 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "einstein-harness"
-version = "0.2.2"
-description = "组织化 AI 智能体运行框架 — Einstein-Harness（六层架构 + 生态接入 + 接口层）"
+version = "0.3.0"
+description = "组织化 AI 智能体运行框架 — Einstein-Harness（六层架构 + 生态接入 + 通讯通道 + 接口层）"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "Proprietary" }
-authors = [{ name = "Einstein-OS" }]
-keywords = ["agent", "orchestration", "acp", "wire-protocol", "multimodal", "bundles"]
+license = { text = "MIT" }
+authors = [{ name = "Einstein-OS", email = "1124545056@qq.com" }]
+maintainers = [{ name = "Einstein-OS", email = "1124545056@qq.com" }]
+keywords = [
+  "agent", "agents", "ai-agents", "orchestration", "multi-agent",
+  "acp", "agent-client-protocol", "wire-protocol", "multimodal", "bundles",
+  "mcp", "model-context-protocol", "gatekeeper", "guardrails",
+  "feishu", "dingtalk", "webhook", "jsonl", "lossless-compaction",
+]
 classifiers = [
-  "Programming Language :: Python :: 3",
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 # 运行时强依赖：pyyaml（org.registry/bundles）+ pydantic（core.events 事件链）；其余全部标准库优雅降级
 dependencies = ["pyyaml>=5.4", "pydantic>=2.0"]
 
+[project.urls]
+Homepage = "https://github.com/sealawyer2026/einstein-harness"
+Documentation = "https://github.com/sealawyer2026/einstein-harness/blob/main/README.md"
+Repository = "https://github.com/sealawyer2026/einstein-harness"
+Issues = "https://github.com/sealawyer2026/einstein-harness/issues"
+Changelog = "https://github.com/sealawyer2026/einstein-harness/blob/main/VERSION"
+
 [project.optional-dependencies]
-vision = []          # vision 走 providers.openai_compat（标准库 urllib），无额外依赖
-build = ["build", "wheel"]
+# vision 走 providers.openai_compat（标准库 urllib），无额外依赖
+vision = []
+# 飞书加密事件回调（AES-256-CBC）需要 cryptography；缺失时通道显式报错不静默
+feishu-crypto = ["cryptography>=41"]
+# 打包/发布工具链
+build = ["build", "wheel", "twine"]
+# 开发全量（冒烟可选增强：pytest 必装，其余缺失自动降级）
+dev = ["pytest>=7", "pyyaml>=5.4", "pydantic>=2.0", "cryptography>=41", "build", "wheel"]
 
 [project.scripts]
 eh = "interfaces.cli:main"
 
 [tool.setuptools]
 packages = [
-  "interfaces",
-  "interfaces.packaging",
   "core", "session", "memory", "guard", "orchestrate", "observe",
   "org", "bus", "cockpit", "workload", "providers", "bench",
+  "mcptools", "browser", "sandbox_docker", "schedule",
+  "channels", "compat",
+  "interfaces", "interfaces.packaging",
 ]
 include-package-data = true
 

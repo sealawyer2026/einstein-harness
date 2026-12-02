@@ -1,5 +1,11 @@
-#!/usr/bin/env python3
-"""smoke.py — Einstein-Harness MVP smoke test (round 7: 31 items).
+"""smoke.py — Einstein-Harness MVP smoke test (round 8: 33 items).
+
+Round 8 adds 通道层与生态兼容层 (0.3.0):
+ 32. channels: 飞书/钉钉双通道——URL验证握手/AES加密回调/出站加签+群聊@触发
+     +私聊直答+event_id幂等+外发过守门(ASK审批闭环/DENY拦截)+append-only审计
+ 33. compat.dsh_converter: DSH cordis.patch.yml→EH bundle骨架——声明层可装
+     (BundleRegistry.add_dir→resolve→apply)+TS逻辑external标注+MCP桥接建议
+     +!!js容错降级字符串(永不执行)+disabled跳过
 
 Round 7 adds 时间层与主动性三大件 (B路 0.1.x):
  29. schedule 调度器: heartbeat(30min可配)+cron(JSONL持久恢复)+触发器(bus对接)+每层过守门
@@ -24,11 +30,10 @@ Round 5 adds interfaces/ 接口层五大件 (C路 0.2.x):
 
 Items 1-17 unchanged (rounds 1-4: kernel/session/memory/guard/orchestrate/
 observe/org/workload/cockpit/bench). Full-scale bench: python3 -m bench.bench
-Unit tests (pytest): tests/test_cockpit.py
+Unit tests (pytest): tests/ (cockpit/guard-redteam/scheduler/parallel/channels/dsh)
 Run: python3 smoke.py   (exit 0 = all green)
 Real-LLM checks live in workload/run_crew_demo.py (offline smoke stays deterministic).
 """
-
 from __future__ import annotations
 
 import json
@@ -76,6 +81,8 @@ def t_imports() -> None:
     import schedule.scheduler  # noqa: F401  (round 7: B路)
     import orchestrate.parallel  # noqa: F401  (round 7: B路)
     import core.code_mode  # noqa: F401  (round 7: B路)
+    import channels.base, channels.feishu_channel, channels.dingtalk_channel  # noqa: F401  (0.3.0: 通道层)
+    import compat.dsh_converter  # noqa: F401  (0.3.0: DSH 兼容层)
 
 # ------------------------------------------------------- 2. end-to-end loop
 def t_loop_e2e() -> None:
@@ -1236,7 +1243,7 @@ def t_packaging() -> None:
     assert r.returncode == 0, f"pip install -e failed: {r.stderr[-800:]}"
     assert veh.exists(), "eh entry point missing"
     r1 = subprocess.run([str(veh), "--version"], capture_output=True, text=True, timeout=60)
-    assert r1.returncode == 0 and "eh 0.2.2" in r1.stdout, r1.stdout + r1.stderr
+    assert r1.returncode == 0 and "eh 0.3.0" in r1.stdout, r1.stdout + r1.stderr
     r2 = subprocess.run([str(veh), "dashboard", "--tasks", str(_tmpdir / "nope.jsonl")],
                         capture_output=True, text=True, timeout=60)
     assert r2.returncode == 0 and "看板" in r2.stdout
@@ -1247,7 +1254,7 @@ def t_packaging() -> None:
                          "print(interfaces.__version__)"],
                         capture_output=True, text=True, timeout=60,
                         cwd=str(_tmpdir))
-    assert r3.returncode == 0 and "0.2.2" in r3.stdout, r3.stderr[-800:]
+    assert r3.returncode == 0 and "0.3.0" in r3.stdout, r3.stderr[-800:]
 
 
 # --------------------------------------------- 24. cli: eh 四子命令（C路）
@@ -1770,6 +1777,255 @@ print("fib+32 =", total)
     assert any(a["tool"] == "run_python" for a in guard_audits)   # 双审计：守门 + 代码
 
 
+# ---------------- 32-33. 通道层 + DSH 兼容层（0.3.0）
+def t_channels() -> None:
+    """32. channels: 飞书/钉钉双通道签名+消息流转 mock（0.3.0）.
+
+    离线确定性：transport 注入 recorder（不出网），loop 用 EchoBackend；
+    协议逻辑（challenge/加密/验签/@触发/幂等/守门审计/ASK 闭环）全真验证。
+    """
+    import base64
+    import os
+    import time
+    from core.agent import Agent, AgentSpec, EchoBackend
+    from core.events import EventLog
+    from core.tools import default_toolbox
+    from channels import (ChannelConfig, ChannelManager, InboundMessage,
+                          TransportResult, load_channel_registry)
+    from channels.feishu_channel import (FeishuChannel, feishu_bot_sign,
+                                         feishu_event_decrypt, _encrypt_for_selftest)
+    from channels.dingtalk_channel import DingtalkChannel, dingtalk_sign, verify_callback_sign
+    from core.loop import AgentLoop, GateDecision
+
+    tmp = Path(tempfile.mkdtemp())
+    old_env = {k: os.environ.get(k) for k in ("EH_FEISHU_WEBHOOK_URL", "EH_DINGTALK_WEBHOOK_URL")}
+    os.environ["EH_FEISHU_WEBHOOK_URL"] = "https://open.feishu.cn/open-apis/bot/v2/hook/smoke-token"
+    os.environ["EH_DINGTALK_WEBHOOK_URL"] = "https://oapi.dingtalk.com/robot/send?access_token=smoke"
+    try:
+        # --- 32a. 注册表解析（值=环境变量名，密钥永不入库）
+        reg = load_channel_registry(Path(__file__).parent / "channels" / "webhook_registry.yaml")
+        assert "feishu" in reg["channels"] and "dingtalk" in reg["channels"]
+        fcfg, dcfg = reg["channels"]["feishu"], reg["channels"]["dingtalk"]
+        assert fcfg.webhook_url().endswith("smoke-token") and dcfg.webhook_url()
+        pub = fcfg.to_public_dict()
+        assert "secret" not in json.dumps(pub) or "_env" in json.dumps(pub)  # 只有 _env 键
+
+        # --- 32b. 飞书签名算法（官方口径：key=f"{ts}\n{secret}"，msg 空）
+        s1, s2 = feishu_bot_sign("sec", 1700000000), feishu_bot_sign("sec", 1700000000)
+        assert s1 == s2 and len(base64.b64decode(s1)) == 32   # sha256 摘要 b64
+        assert feishu_bot_sign("sec2", 1700000000) != s1      # 换密钥签名必变
+
+        # --- 32c. 飞书加密事件 round-trip（AES-256-CBC，key=sha256(key)，iv=前16B）
+        enc = _encrypt_for_selftest("k1", {"challenge": "xyz", "type": "url_verification"})
+        assert feishu_event_decrypt("k1", enc)["challenge"] == "xyz"
+
+        # --- 32d. EH loop 作为 responder（机制/策略分离：通道层不知道回答者是谁）
+        def make_responder(tag):
+            def _r(msg: InboundMessage) -> str:
+                agent = Agent(spec=AgentSpec(name="im-bot", instructions="答复用户"),
+                              backend=EchoBackend([{"text": f"EH[{tag}]收到:{msg.text[:10]}"}]),
+                              toolbox=default_toolbox(), workspace=str(tmp))
+                return AgentLoop(agent, EventLog(tmp / f"{tag}.jsonl")).run(msg.text).final_text
+            return _r
+
+        sent: list[tuple[str, str, dict]] = []
+
+        def tr(name):
+            def _t(url, payload):
+                sent.append((name, url, payload))
+                return TransportResult(ok=True, status=200, body='{"ok":1}', url=url)
+            return _t
+
+        mgr = ChannelManager(transports={"feishu": tr("feishu"), "dingtalk": tr("dingtalk")},
+                             gate=lambda a, g, c: GateDecision(verdict="allow", reason="smoke allow"),
+                             audit_path=tmp / "ch.jsonl")
+        fei = FeishuChannel(fcfg, mgr, make_responder("feishu"))
+        din = DingtalkChannel(dcfg, mgr, make_responder("dingtalk"))
+
+        # --- 32e. 飞书：URL 验证握手 + 私聊直答 + 群聊@触发 + 未@忽略 + event_id 幂等
+        r = fei.handle_callback({"type": "url_verification", "challenge": "abc", "token": ""})
+        assert r == {"challenge": "abc"}
+        r = fei.handle_callback({"header": {"event_type": "im.message.receive_v1", "event_id": "e1", "token": ""},
+                                 "event": {"sender": {"sender_id": {"open_id": "ou_1"}},
+                                           "message": {"chat_type": "p2p", "chat_id": "oc_1",
+                                                       "content": json.dumps({"text": "你好EH"})}}})
+        assert r["reply"]["sent"] is True, r
+        assert (tmp / "feishu.jsonl").exists()   # 真 loop 跑过（事件链落盘）
+        r = fei.handle_callback({"header": {"event_type": "im.message.receive_v1", "event_id": "e2", "token": ""},
+                                 "event": {"sender": {"sender_id": {"open_id": "ou_2"}},
+                                           "message": {"chat_type": "group", "chat_id": "oc_g",
+                                                       "content": json.dumps({"text": "没人@我"})}}})
+        assert r.get("ignored") == "not-for-bot"
+        r = fei.handle_callback({"header": {"event_type": "im.message.receive_v1", "event_id": "e3", "token": ""},
+                                 "event": {"sender": {"sender_id": {"open_id": "ou_3"}},
+                                           "message": {"chat_type": "group", "chat_id": "oc_g",
+                                                       "mentions": [{"id": {"open_id": "ou_bot"}}],
+                                                       "content": json.dumps({"text": "@EH 帮我查"})}}})
+        assert r["reply"]["sent"] is True
+        n_after_group = len(sent)
+        r = fei.handle_callback({"header": {"event_type": "im.message.receive_v1", "event_id": "e3", "token": ""},
+                                 "event": {"sender": {"sender_id": {"open_id": "ou_3"}},
+                                           "message": {"chat_type": "group", "chat_id": "oc_g",
+                                                       "mentions": [{"id": {"open_id": "ou_bot"}}],
+                                                       "content": json.dumps({"text": "@EH 重推"})}}})
+        assert r.get("duplicate") is True and len(sent) == n_after_group   # 幂等：不重发
+
+        # --- 32f. 钉钉：验签（好签过/坏签拒/陈旧时间戳拒）+ 私聊直答 + 群@触发
+        ts_ms = int(time.time() * 1000)
+        verify_callback_sign("sec", ts_ms, dingtalk_sign("sec", ts_ms), clock=lambda: time.time())
+        try:
+            verify_callback_sign("sec", ts_ms, "badsign", clock=lambda: time.time())
+            raise AssertionError("bad dingtalk sign must be rejected")
+        except Exception as exc:
+            assert "mismatch" in str(exc)
+        try:
+            verify_callback_sign("sec", ts_ms - 7200_000, dingtalk_sign("sec", ts_ms - 7200_000),
+                                 max_age_seconds=3600, clock=lambda: time.time())
+            raise AssertionError("stale dingtalk timestamp must be rejected")
+        except Exception as exc:
+            assert "stale" in str(exc)
+        dcfg2 = ChannelConfig(name="dingtalk", secret_env="", webhook_url_env="EH_DINGTALK_WEBHOOK_URL")
+        din2 = DingtalkChannel(dcfg2, mgr, make_responder("dingtalk"))
+        r = din2.handle_callback({"conversationType": "1", "text": {"content": "钉钉你好"},
+                                  "senderStaffId": "s1", "conversationId": "c1"})
+        assert r["reply"]["sent"] is True
+        r = din2.handle_callback({"conversationType": "2", "text": {"content": "@EH 群内提问"},
+                                  "senderStaffId": "s2", "conversationId": "c2"})
+        assert r["reply"]["sent"] is True
+        r = din2.handle_callback({"conversationType": "2", "text": {"content": "没@机器人"},
+                                  "senderStaffId": "s3", "conversationId": "c3"})
+        assert r.get("ignored") == "not-for-bot"
+
+        # --- 32g. 外发守门：ASK 挂起 → 审批放行（一次性）；DENY 拦下；审计落 JSONL
+        n_before_ask = len(sent)
+        mgr2 = ChannelManager(transports={"feishu": tr("feishu-gated")},
+                              gate=lambda a, g, c: GateDecision(verdict="ask", reason="外发需审批"),
+                              audit_path=tmp / "ch_ask.jsonl")
+        res = mgr2.send(fcfg, "需要审批的消息")
+        assert res["verdict"] == "ask" and res["pending_id"] and len(sent) == n_before_ask
+        res2 = mgr2.approve(res["pending_id"])
+        assert res2["sent"] is True and mgr2.pending() == []
+        try:
+            mgr2.approve(res["pending_id"])
+            raise AssertionError("pending must be single-use")
+        except Exception as exc:
+            assert "already-spent" in str(exc)
+        mgr3 = ChannelManager(transports={"feishu": tr("feishu-denied")},
+                              gate=lambda a, g, c: GateDecision(verdict="deny", reason="禁止外发"),
+                              audit_path=tmp / "ch_deny.jsonl")
+        res = mgr3.send(fcfg, "被拒消息")
+        assert res["verdict"] == "deny" and res["ok"] is False
+        for f, verdicts in (("ch.jsonl", {"allow"}), ("ch_ask.jsonl", {"ask"}), ("ch_deny.jsonl", {"deny"})):
+            lines = (tmp / f).read_text(encoding="utf-8").strip().splitlines()
+            assert lines and all(json.loads(ln)["verdict"] in verdicts for ln in lines), f
+
+        # --- 32h. 飞书自定义机器人出站 payload（签名档附加 timestamp+sign）
+        fcfg_signed = ChannelConfig(name="feishu", secret_env="", webhook_url_env="EH_FEISHU_WEBHOOK_URL")
+        payload = FeishuChannel(fcfg_signed, mgr, lambda m: "x").send_webhook_payload("hi")
+        assert payload["msg_type"] == "text" and payload["content"]["text"] == "hi"
+        assert "timestamp" not in payload   # 未配 secret → 不签名
+    finally:
+        for k, v in old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def t_dsh_converter() -> None:
+    """33. compat.dsh_converter: DSH cordis.patch.yml → EH bundle 骨架样例转换（0.3.0）."""
+    from compat.dsh_converter import DshConvertError, DshConverter, convert_string, parse_cordis_patch
+    from interfaces.bundles import BundleRegistry
+
+    def _flatten_plugins(plugins):
+        out = []
+        for p in plugins:
+            out.append(p)
+            out.extend(_flatten_plugins(p.children))
+        return out
+
+    tmp = Path(tempfile.mkdtemp())
+
+    # --- 33a. 声明层样例：tool/skill/persona/disabled/嵌套插件 全覆盖
+    patch = """# smoke sample cordis patch
+- insert:
+    - id: dsh-law-verify-gate
+      name: dsh-law-verify-gate
+    - id: tool-fs
+      name: '@deepseek-ai/dsh-tool-fs'
+    - id: tool-web
+      name: '@deepseek-ai/dsh-tool-web'
+    - id: skill-fs
+      name: '@deepseek-ai/dsh-skill-filesystem'
+    - id: persona-main
+      name: '@deepseek-ai/dsh-persona'
+      config:
+        prefix: You are a coding agent powered by the {{model}} model.
+    - id: feishu-watch
+      name: dsh-x/feishu-watch
+      disabled: true
+    - id: preset
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        plugins:
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: compaction
+            name: cordis:group
+            config:
+              plugins:
+                - id: compaction-basic
+                  name: '@deepseek-ai/dsh-compaction-basic'
+"""
+    plugins = parse_cordis_patch(patch)
+    assert plugins and plugins[0].id == "dsh-law-verify-gate"
+    # 嵌套插件被展开（tool-jobs 与 compaction-basic 都进清单）
+    res = convert_string(patch, bundle_name="dsh-sample")
+    assert "dsh_tool_fs" in res.bundle_yaml["provides_tools"]       # dsh-tool-fs → dsh_tool_fs
+    assert "dsh_tool_web" in res.bundle_yaml["provides_tools"]
+    assert "dsh_tool_jobs" in res.bundle_yaml["provides_tools"]   # 嵌套层
+    assert any("filesystem" in s for s in res.bundle_yaml["provides_skills"])
+    assert res.bundle_yaml["external"] is True                    # 逻辑层标注
+    assert res.bundle_yaml.get("agents"), "persona prefix 应聚合进 agents"
+    assert "{{model}}" not in res.bundle_yaml["agents"][0]["instructions"]   # JS 模板串标注化
+    assert any("feishu-watch" in s["dsh_name"] for s in res.skipped)        # disabled 跳过
+    assert any("compaction-basic" in e["dsh_name"] for e in res.external)   # 嵌套 external 登记
+    assert any("MCP" in b or "EH" in b for b in res.bridge_advice)          # 桥接建议非空
+
+    # --- 33b. 产出 bundle 可装：BundleRegistry.add_dir → resolve → apply 全链路
+    conv = DshConverter(bundle_name="dsh-sample")
+    out = conv.write_bundle(patch, tmp / "out", source="smoke-sample")
+    assert (out / "bundle.yaml").exists() and (out / "external_logic.md").exists()
+    reg = BundleRegistry()
+    n = reg.add_dir(tmp / "out")
+    assert n == 1
+    rc = reg.resolve()
+    assert "dsh_tool_fs" in rc.tools and rc.gate_policy == "workspace_write"
+    assert "bundle:dsh-sample#dsh-sample" in "|".join(rc.merged_from)       # 合并审计单
+    _, ctx = reg.apply()
+    assert "dsh-skill-filesystem" in ctx.skills and "dsh-sample-agent" in ctx.agents
+
+    # --- 33c. 真实世界补丁（einstein-os 仓库 superagent，含 !!js tag 容错）
+    real = Path("/Users/zhang/einstein-os/tools/superagent/cordis.patch.yml")
+    if real.exists():
+        plugins_real = _flatten_plugins(parse_cordis_patch(real.read_text(encoding="utf-8"), source=str(real)))
+        assert plugins_real, "真实补丁必须解析成功（!!js tag 降级为字符串）"
+        js_valued = [p for p in plugins_real if p.disabled and "process.platform" in str(p.disabled)]
+        assert js_valued, "!!js disabled 值应保留为字符串（不执行）"
+
+    # --- 33d. 错误路径：空补丁/坏 YAML 显式报错
+    try:
+        convert_string("# nothing here\n", bundle_name="empty")
+        raise AssertionError("empty patch must raise DshConvertError")
+    except DshConvertError:
+        pass
+    try:
+        convert_string("insert: [ { - bad", bundle_name="bad")
+        raise AssertionError("bad yaml must raise DshConvertError")
+    except DshConvertError:
+        pass
+
+
 if __name__ == "__main__":
     check("1. all modules import standalone", t_imports)
     check("2. core loop end-to-end (gather→act→verify, real tools)", t_loop_e2e)
@@ -1802,6 +2058,8 @@ if __name__ == "__main__":
     check("29. schedule 调度器: heartbeat/cron/触发器三层+守门+JSONL恢复 (B路)", t_scheduler)
     check("30. orchestrate.parallel: Send动态并行+失败隔离+独立EventLog (B路)", t_parallel)
     check("31. core.code_mode: CodeAct AST白名单+受限执行+守门审计 (B路)", t_code_mode)
+    check("32. channels: 飞书/钉钉双通道签名+消息流转mock+外发守门ASK闭环 (0.3.0)", t_channels)
+    check("33. compat.dsh_converter: DSH cordis.patch→EH bundle骨架转换+可装可resolve (0.3.0)", t_dsh_converter)
 
     total, passed = len(results), sum(1 for ok, _ in results if ok)
     print(f"\n{'='*50}\nsmoke: {passed}/{total} passed" + ("  — ALL GREEN ✅" if passed == total else "  — FAILURES ❌"))

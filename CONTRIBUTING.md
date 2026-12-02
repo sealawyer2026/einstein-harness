@@ -11,8 +11,8 @@ git clone https://github.com/sealawyer2026/einstein-harness.git
 cd einstein-harness
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-python3 smoke.py          # 31 项冒烟，<60s，exit 0 = 全绿（必须）
-python3 -m pytest tests/ -q   # 43 项单元测试（必须）
+python3 smoke.py          # 33 项冒烟，<90s，exit 0 = 全绿（必须）
+python3 -m pytest tests/ -q   # 66 项单元测试（必须）
 ```
 
 **唯一硬性依赖：Python ≥ 3.10**。可选增强（npx/uvx/Docker/Playwright）缺失时框架诚实降级——你的测试环境没有它们完全不影响贡献核心代码。
@@ -47,8 +47,8 @@ python3 -m pytest tests/ -q   # 43 项单元测试（必须）
 
 ## PR 验收线 / What we check
 
-1. `python3 smoke.py` 31/31 全绿
-2. `python3 -m pytest tests/ -q` 43+ 全过
+1. `python3 smoke.py` 33/33 全绿
+2. `python3 -m pytest tests/ -q` 66+ 全过
 3. 新功能有测试；修 bug 的 PR 必须先有"能复现 bug 的失败测试"
 4. append-only 纪律：不出现任何"修改历史记录"的代码路径
 5. 主张落测试：README 里的每个数字，bench 里要有对应产出
@@ -64,7 +64,7 @@ python3 -m pytest tests/ -q   # 43 项单元测试（必须）
 
 ## English summary
 
-- **Setup:** Python ≥ 3.10, `pip install -e .`, `python3 smoke.py` (31 checks) + `pytest` (43 tests) must pass.
+- **Setup:** Python ≥ 3.10, `pip install -e .`, `python3 smoke.py` (33 checks) + `pytest` (66 tests) must pass.
 - **Invariants:** append-only events, lossless compaction, proposal≠authorization, zero memory loss, mechanism/policy separation, honest degradation. PRs violating these need an ADR discussion first.
 - **Commits:** `<type>: <subject>` (feat/fix/test/docs/refactor/bench), one topic per PR.
 - **Security:** never open public issues for vulnerabilities — see SECURITY.md. After a fix lands, sanitized exploit write-ups + regression tests are very welcome (see tests/test_guard_redteam.py for the format).

@@ -4,7 +4,7 @@
 
 ![Einstein-Harness](../assets/banner.png)
 
-**The world's first "organizational" AI agent runtime framework** — 28 smoke tests all green (C-path interface five-piece 18–24 + B-path ecosystem 25–28), four hard benchmarks with published numbers.
+**The world's first "organizational" AI agent runtime framework** — 33 smoke tests all green (interfaces 18–24, ecosystem 25–31, channels & compat 32–33), four hard benchmarks with published numbers.
 
 **English** | [中文](README.md)
 
@@ -14,7 +14,7 @@ MIT License · Python ≥ 3.10 · Zero heavy dependencies
 
 > **One-line pitch:** Every other framework compresses your context *lossily*, treats agents as lone individuals, and asks you to trust their tool calls blindly. Einstein-Harness refuses all three: **lossless compaction, multi-entity organizations, and a proposal-≠-authorization gatekeeper.**
 >
-> Version 0.2.2 (single source of truth: `VERSION` + `__init__.__version__` + `pyproject.toml`)
+> Version 0.3.0 (single source of truth: `VERSION` + `__init__.__version__` + `pyproject.toml`)
 > Design doc: `docs/DESIGN-全量合成版.md` (Chinese)
 > Red line: we copy **ideas, never code** (Pi / Kosong / OpenHands / Letta / Muse Sentinel / DSH / LangGraph / OpenAI Agents SDK)
 
