@@ -1236,7 +1236,7 @@ def t_packaging() -> None:
     assert r.returncode == 0, f"pip install -e failed: {r.stderr[-800:]}"
     assert veh.exists(), "eh entry point missing"
     r1 = subprocess.run([str(veh), "--version"], capture_output=True, text=True, timeout=60)
-    assert r1.returncode == 0 and "eh 0.2.1" in r1.stdout, r1.stdout + r1.stderr
+    assert r1.returncode == 0 and "eh 0.2.2" in r1.stdout, r1.stdout + r1.stderr
     r2 = subprocess.run([str(veh), "dashboard", "--tasks", str(_tmpdir / "nope.jsonl")],
                         capture_output=True, text=True, timeout=60)
     assert r2.returncode == 0 and "看板" in r2.stdout
@@ -1247,7 +1247,7 @@ def t_packaging() -> None:
                          "print(interfaces.__version__)"],
                         capture_output=True, text=True, timeout=60,
                         cwd=str(_tmpdir))
-    assert r3.returncode == 0 and "0.2.1" in r3.stdout, r3.stderr[-800:]
+    assert r3.returncode == 0 and "0.2.2" in r3.stdout, r3.stderr[-800:]
 
 
 # --------------------------------------------- 24. cli: eh 四子命令（C路）
