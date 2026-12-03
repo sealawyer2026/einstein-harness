@@ -1243,7 +1243,7 @@ def t_packaging() -> None:
     assert r.returncode == 0, f"pip install -e failed: {r.stderr[-800:]}"
     assert veh.exists(), "eh entry point missing"
     r1 = subprocess.run([str(veh), "--version"], capture_output=True, text=True, timeout=60)
-    assert r1.returncode == 0 and "eh 0.3.0" in r1.stdout, r1.stdout + r1.stderr
+    assert r1.returncode == 0 and "eh 0.4.0" in r1.stdout, r1.stdout + r1.stderr
     r2 = subprocess.run([str(veh), "dashboard", "--tasks", str(_tmpdir / "nope.jsonl")],
                         capture_output=True, text=True, timeout=60)
     assert r2.returncode == 0 and "看板" in r2.stdout
@@ -1254,7 +1254,7 @@ def t_packaging() -> None:
                          "print(interfaces.__version__)"],
                         capture_output=True, text=True, timeout=60,
                         cwd=str(_tmpdir))
-    assert r3.returncode == 0 and "0.3.0" in r3.stdout, r3.stderr[-800:]
+    assert r3.returncode == 0 and "0.4.0" in r3.stdout, r3.stderr[-800:]
 
 
 # --------------------------------------------- 24. cli: eh 四子命令（C路）
@@ -2026,6 +2026,26 @@ def t_dsh_converter() -> None:
         pass
 
 
+# --------------------------------------------- 34-36. 0.4.0 三大件（子模块挂接）
+def t_voice() -> None:
+    """34. voice 语音链路：飞书opus→ffmpeg→STT/TTS 全链路（0.4.0）."""
+    from smoke34_voice import t_voice as _t
+    _t()
+
+
+def t_vision_real() -> None:
+    """35. multimodal 真vision：glm-4.6v 真调用+降级诚实标注（0.4.0）."""
+    from smoke35_vision import t_vision_real as _t
+    _t()
+
+
+def t_observe_memfs_bench() -> None:
+    """36. observe.replay_html+memfs云备份+round2压测快速档（0.4.0）."""
+    from smoke36_observe_memfs_bench import t_observe_memfs_bench as _t
+    _t()
+
+
+
 if __name__ == "__main__":
     check("1. all modules import standalone", t_imports)
     check("2. core loop end-to-end (gather→act→verify, real tools)", t_loop_e2e)
@@ -2060,6 +2080,9 @@ if __name__ == "__main__":
     check("31. core.code_mode: CodeAct AST白名单+受限执行+守门审计 (B路)", t_code_mode)
     check("32. channels: 飞书/钉钉双通道签名+消息流转mock+外发守门ASK闭环 (0.3.0)", t_channels)
     check("33. compat.dsh_converter: DSH cordis.patch→EH bundle骨架转换+可装可resolve (0.3.0)", t_dsh_converter)
+    check("34. voice 语音链路: 飞书opus→ffmpeg转码→STT(诚实降级)+edge-tts真合成+全链路闭环 (0.4.0)", t_voice)
+    check("35. multimodal 真vision: glm-4.6v 真调用(有key即验)+describe_image一步直达+降级诚实标注 (0.4.0)", t_vision_real)
+    check("36. observe.replay_html+memfs云备份+round2压测: 纯前端轨迹页+git推送/bundle降级+压测快速档 (0.4.0)", t_observe_memfs_bench)
 
     total, passed = len(results), sum(1 for ok, _ in results if ok)
     print(f"\n{'='*50}\nsmoke: {passed}/{total} passed" + ("  — ALL GREEN ✅" if passed == total else "  — FAILURES ❌"))

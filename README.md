@@ -5,7 +5,7 @@
 [English](docs/README-en.md) | **中文**
 
 > 全球首个「组织化」AI 智能体运行框架 —— 33 项冒烟全绿（接口层 18-24 + 生态 25-31 + 通道/兼容层 32-33）、四项硬压测有数据。
-> 版本：0.3.0（VERSION 文件+__init__.__version__+pyproject 三处同步单一事实源）
+> 版本：0.4.0（VERSION 文件+__init__.__version__+pyproject 三处同步单一事实源）
 > 设计文档：`docs/DESIGN-全量合成版.md`
 > 红线：不复制任何框架代码，只吸收思想（Pi / Kosong / OpenHands / Letta / Muse Sentinel / DSH / LangGraph / OpenAI Agents SDK）。
 
@@ -316,6 +316,7 @@ einstein-harness/
 ├── sandbox_docker/  # L1 生态：Docker 沙箱信任边界（不可用诚实降级 Process）
 ├── providers/       # 真实 LLM 后端（智谱/DeepSeek/OpenAI 兼容）
 ├── channels/        # 0.3.0 通道层：飞书/钉钉 webhook 双通道（签名/加密/@触发/守门外发）
+├── voice/           # 0.4.0 语音通道：飞书 audio 事件→ffmpeg→STT/TTS（诚实降级，回复过守门）
 ├── compat/          # 0.3.0 兼容层：DSH cordis.patch.yml → EH bundle 转换器
 ├── tests/           # pytest 单元测试（指挥层/红队/调度/并行/通道/转换器 66 项）
 ├── smoke.py         # 33 项冒烟（exit 0 = 全绿）
@@ -332,4 +333,5 @@ einstein-harness/
 - ✅ 0.2.1（B路）：生态接入三大件——mcptools MCP 工具池（stdio+streamable HTTP）/ browser Playwright 子代理 / sandbox_docker Docker 沙箱（诚实降级）
 - ✅ 0.2.2（B路）：时间层与主动性三大件——schedule 调度器（heartbeat/cron/触发器三层全过守门）/ orchestrate.parallel Send 动态并行 / core.code_mode CodeAct（AST 白名单）
 - ✅ 0.3.0：通讯通道层（channels/ 飞书+钉钉 webhook 双通道：签名/加密回调/群聊@触发/外发过守门）+ 生态兼容层（compat/dsh_converter：DSH cordis.patch → EH bundle，声明层可装逻辑层 external 待人工）+ PyPI 0.3.0 发包就绪
+- ✅ 0.4.0：语音通道（voice/：飞书 audio 事件→ffmpeg opus→wav→whisper 类 STT（本地无 whisper 诚实降级）→EH loop→edge-tts 真合成/降级文本兜底，回复过守门）+ 图像理解真接入（glm-4.6v vision API 真调用）+ 轨迹可视化（observe/replay.html 纯前端零依赖：事件流+span 树+checkpoint 标记+密钥打码）+ MemFS 云备份（git remote 真推/无 remote 降级 bundle 一键恢复）+ 第二轮压测（万级会话并发 / 10 万 checkpoint / 万消息无损压缩）
 - ⏭ 下一步：A2A 远程实体、OTel 导出、Scheduled Dreaming、通道层更多平台（Slack/WhatsApp）

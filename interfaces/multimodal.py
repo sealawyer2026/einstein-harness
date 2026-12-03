@@ -30,6 +30,76 @@ class VisionUnavailable(RuntimeError):
     """vision 后端不可用（无 key/网络失败/不支持）——触发降级占位。"""
 
 
+def describe_image(source: str, question: str = "", *, provider: str = "zai",
+                   model: str = "glm-4.6v", api_key: str = "", base_url: str = "",
+                   max_tokens: int = 512) -> dict[str, Any]:
+    """图像理解一步直达（0.4.0 新增）：真调 vision API，返回结构化诚实结果。
+
+    走 providers.openai_compat 的 OpenAI 兼容 image_url 协议（复用既有通道，
+    不新增 HTTP 客户端）；失败/无 key 时返回 degraded 结果，绝不臆造描述。
+
+    Returns:
+        {"ok": bool, "description": str, "mode": "vision"|"placeholder",
+         "provider", "model", "degraded_reason", "image": ImageBlock.to_dict()}
+    """
+    img = image_from_source(source)
+    img.load_bytes()                      # 结构校验先行：坏图立刻报错
+    composer = MultimodalComposer(
+        provider=provider, model=model,
+        vision_fn=_wire_vision_fn(provider, model, api_key=api_key, base_url=base_url,
+                                  max_tokens=max_tokens),
+    )
+    note = composer.compose_note([img], question or "描述这张图像。")
+    out: dict[str, Any] = {
+        "ok": composer.last_mode == "vision",
+        "description": note,
+        "mode": composer.last_mode,
+        "provider": provider, "model": model,
+        "image": img.to_dict(),
+    }
+    if composer.last_mode != "vision":
+        out["degraded"] = True
+        out["degraded_reason"] = note.split("(降级原因: ")[-1].rstrip(")") \
+            if "(降级原因: " in note else "vision unavailable"
+    return out
+
+
+def _wire_vision_fn(provider: str, model: str, *, api_key: str = "",
+                    base_url: str = "", max_tokens: int = 512):
+    """构造带显式 key/url 覆盖的 vision 调用闭包（复用 _default_vision_fn 通道）。"""
+    composer_tpl = MultimodalComposer(provider=provider, model=model)
+    base_fn = composer_tpl._default_vision_fn(provider, model)   # noqa: SLF001 — 同模块复用
+    if not (api_key or base_url):
+        return base_fn
+
+    def _fn(images, question):
+        from providers.openai_compat import OpenAICompatBackend, resolve_config, BackendError
+        try:
+            cfg = resolve_config(provider, model, api_key=api_key or None,
+                                 base_url=base_url or None)
+        except BackendError as exc:
+            raise VisionUnavailable(str(exc)) from exc
+        backend = OpenAICompatBackend(cfg)
+        content = [{"type": "text", "text": question or "描述这张图像。"}]
+        for img in images:
+            content.append({"type": "image_url", "image_url": {"url": img.data_url()}})
+        payload = {"model": cfg.model, "messages": [{"role": "user", "content": content}],
+                   "max_tokens": max_tokens, "thinking": {"type": "disabled"}}
+        try:
+            data = backend._post(payload)  # noqa: SLF001 — 复用同一 HTTP 通道
+        except Exception as exc:
+            raise VisionUnavailable(f"vision request failed: {exc}") from exc
+        choices = data.get("choices") or []
+        if not choices:
+            raise VisionUnavailable("vision response had no choices")
+        out_text = str(choices[0].get("message", {}).get("content") or "").strip()
+        if not out_text:
+            raise VisionUnavailable("vision returned empty content")
+        return out_text
+
+    return _fn
+
+
 #: 支持的 MIME（超集做白名单，防任意文件当图注入）
 SUPPORTED_MIME = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"})
 
@@ -85,7 +155,9 @@ class ImageBlock:
             except (binascii.Error, ValueError) as exc:
                 raise MultimodalError(f"invalid base64 image data: {exc}") from exc
         mime = sniff_mime(raw)
-        if mime and mime not in SUPPORTED_MIME:
+        if not mime:
+            raise MultimodalError(f"unrecognized image bytes (magic mismatch): {len(raw)} bytes")
+        if mime not in SUPPORTED_MIME:
             raise MultimodalError(f"unsupported image mime: {mime}")
         if mime and mime != self.mime_type:
             self.mime_type = mime  # 以字节为准
@@ -179,7 +251,7 @@ class MultimodalComposer:
         def _fn(images: list[ImageBlock], question: str) -> str:
             from providers.openai_compat import OpenAICompatBackend, resolve_config, BackendError
             try:
-                cfg = resolve_config(provider or "zai", model or "glm-4.5v")
+                cfg = resolve_config(provider or "zai", model or "glm-4.6v")
             except BackendError as exc:
                 raise VisionUnavailable(str(exc)) from exc
             backend = OpenAICompatBackend(cfg)
