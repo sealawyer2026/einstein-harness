@@ -2085,7 +2085,7 @@ if __name__ == "__main__":
     check("35. multimodal 真vision: glm-4.6v 真调用(有key即验)+describe_image一步直达+降级诚实标注 (0.4.0)", t_vision_real)
     check("36. observe.replay_html+memfs云备份+round2压测: 纯前端轨迹页+git推送/bundle降级+压测快速档 (0.4.0)", t_observe_memfs_bench)
 
-    # ── 0.4.2：From Hermes 1.0 炼化 ──
+    # ── 0.4.2：审查智能体炼化（工具超限自动反思+重复操作自动沉淀技能）──
     def t_keyguard():
         """37. guard.keyguard：API-key剥离（bearer/envkey/pem/dict递归/无泄漏/无误伤）(0.4.2)."""
         from guard.keyguard import strip_secrets, strip_dict
