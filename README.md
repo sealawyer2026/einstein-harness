@@ -276,7 +276,7 @@ tasks.upsert(TaskRecord(task_id="t-1", title="写终稿", status="done", detail=
 > 快速档（冒烟 #17 内嵌）同样四项全绿；报告全文：`bench/压测报告-20261202.md`。
 > 单机参考值，量级与比值是结论重点。
 
-## 与竞品对照（为什么全球唯一）
+## 能力对照（Einstein-Harness 的差异化定位）
 
 | 维度 | LangGraph | OpenAI Agents SDK | DSH 扣子 | Letta | Manus | **Einstein-Harness** |
 |---|---|---|---|---|---|---|
