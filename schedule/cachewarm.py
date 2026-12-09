@@ -1,6 +1,6 @@
 """schedule/cachewarm — prompt-cache keep-warm cost decision.
 
-EH 0.4.2 refinement #4 (hardening series):
+EH 0.4.2 refinement #4 (hardening series:):
   Best practice: keep a chat's cache warm ONLY while that is cheaper than
   re-sending the prompt. The status bar shows a countdown.
 
@@ -27,13 +27,30 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-# ── price defaults (per 1M tokens, USD) ──
+# ── price defaults (per 1M tokens, CNY) ──
+# 0.4.3: aligned with DeepSeek official pricing (2026-12) and GLM flash tier.
+# DeepSeek: cache-hit input ¥0.5/M, cache-miss input ¥2/M (chat model).
+# GLM flash: input ¥0.1/M class. Values are per-provider configurable —
+# never quote "saved X%" without loading the real provider prices.
 @dataclass
 class CachePrices:
-    warm_write: float = 1.25      # cache-write premium per 1M
-    warm_refresh: float = 0.05    # keep-warm refresh per 1M per refresh
-    miss_read: float = 0.60       # cache-miss re-read per 1M (normal input price)
-    ttl_seconds: int = 300        # provider cache TTL (5 min typical)
+    provider: str = "deepseek-chat"
+    #: cache-hit (warm) input price per 1M
+    warm_hit: float = 0.5         # deepseek cache-hit input
+    #: cache-miss (cold) input price per 1M
+    miss_read: float = 2.0        # deepseek cache-miss input
+    #: cache write usually charged at cold price on first turn (implicit)
+    warm_write: float = 2.0
+    #: keep-warm refresh cost = a minimal ping turn's cached-input cost
+    warm_refresh: float = 0.5
+    ttl_seconds: int = 300        # deepseek server-side cache window
+
+    @classmethod
+    def for_provider(cls, provider: str) -> "CachePrices":
+        """Load prices for a known provider; falls back to defaults."""
+        if provider.startswith("deepseek"):
+            return cls(provider="deepseek-chat")
+        return cls(provider=provider)
 
 
 @dataclass

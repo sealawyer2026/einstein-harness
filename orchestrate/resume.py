@@ -1,6 +1,6 @@
 """orchestrate.resume — explicit subagent checkpoint-resume.
 
-EH 0.4.2 refinement #2 (hardening series):
+EH 0.4.2 refinement #2 (hardening series:):
   Industry pattern: a helper stopped by a
   restart, crash or usage limit can be continued in its own conversation,
   optionally automatically (delegation.auto_resume).

@@ -1,10 +1,10 @@
 """guard.keyguard — API-key stripping before sandbox/remote/subagent execution.
 
-EH 0.4.2 refinement #1 (hardening series):
+EH 0.4.2 refinement #1 (hardening series:):
   Any command / arguments destined for a sandbox, remote agent or subagent
   passes through `strip_secrets()` first. Every replacement is audited.
 
-Design (from industry practice):
+Design (industry practice):
   "API keys are stripped from what it runs."
   - patterns are regex, easily extended
   - replace with a fixed mask, keep length fingerprint in audit only

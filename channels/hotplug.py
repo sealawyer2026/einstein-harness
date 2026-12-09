@@ -1,6 +1,6 @@
 """channels/hotplug — runtime channel registration + rolling upgrade protocol.
 
-EH 0.4.2 refinement #5 (final, hardening series always-on trio):
+EH 0.4.2 refinement #5 (resilience series):
 
   Competitor pattern:
     - add a messaging channel without a restart

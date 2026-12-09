@@ -41,6 +41,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import yaml  # round 5/6: bundles + mcp registry 解析（运行时强依赖，pip 包已声明）
@@ -1243,7 +1244,7 @@ def t_packaging() -> None:
     assert r.returncode == 0, f"pip install -e failed: {r.stderr[-800:]}"
     assert veh.exists(), "eh entry point missing"
     r1 = subprocess.run([str(veh), "--version"], capture_output=True, text=True, timeout=60)
-    assert r1.returncode == 0 and "eh 0.4.1" in r1.stdout, r1.stdout + r1.stderr
+    assert r1.returncode == 0 and "eh 0.4.3" in r1.stdout, r1.stdout + r1.stderr
     r2 = subprocess.run([str(veh), "dashboard", "--tasks", str(_tmpdir / "nope.jsonl")],
                         capture_output=True, text=True, timeout=60)
     assert r2.returncode == 0 and "看板" in r2.stdout
@@ -1254,7 +1255,7 @@ def t_packaging() -> None:
                          "print(interfaces.__version__)"],
                         capture_output=True, text=True, timeout=60,
                         cwd=str(_tmpdir))
-    assert r3.returncode == 0 and "0.4.1" in r3.stdout, r3.stderr[-800:]
+    assert r3.returncode == 0 and "0.4.3" in r3.stdout, r3.stderr[-800:]
 
 
 # --------------------------------------------- 24. cli: eh 四子命令（C路）
@@ -2084,7 +2085,7 @@ if __name__ == "__main__":
     check("35. multimodal 真vision: glm-4.6v 真调用(有key即验)+describe_image一步直达+降级诚实标注 (0.4.0)", t_vision_real)
     check("36. observe.replay_html+memfs云备份+round2压测: 纯前端轨迹页+git推送/bundle降级+压测快速档 (0.4.0)", t_observe_memfs_bench)
 
-    # ── 0.4.2：五项加固机制 ──
+    # ── 0.4.2：From Hermes 1.0 炼化 ──
     def t_keyguard():
         """37. guard.keyguard：API-key剥离（bearer/envkey/pem/dict递归/无泄漏/无误伤）(0.4.2)."""
         from guard.keyguard import strip_secrets, strip_dict
@@ -2110,12 +2111,19 @@ if __name__ == "__main__":
         az = ToolAuthz(store=store)
         r1 = az.authorize("a", "shell.exec", {})
         az.set_mode("shell.exec", AuthzMode.ALWAYS_ALLOW)
-        r2 = ToolAuthz(store=store).authorize("a", "shell.exec", {})
+        r2 = ToolAuthz(store=store, ttl_days=30).authorize("a", "shell.exec", {})
         az.set_mode("payments", AuthzMode.DENY)
-        r3 = ToolAuthz(store=store).authorize("a", "payments", {})
+        r3 = ToolAuthz(store=store, ttl_days=30).authorize("a", "payments", {})
+        # TTL 过期回退
+        import json as _json, time as _time
+        raw = _json.load(open(store))
+        raw["shell.exec"]["granted_at"] = _time.time() - 40*86400
+        _json.dump(raw, open(store, "w"))
+        r4 = ToolAuthz(store=store, ttl_days=30).authorize("a", "shell.exec", {})
         return (r1.card_needed and not r2.card_needed and r2.mode == AuthzMode.ALWAYS_ALLOW
-                and (not r3.card_needed) and r3.mode == AuthzMode.DENY,
-                f"ask->{r1.mode.value} / allow->{r2.mode.value} / deny->{r3.mode.value}")
+                and (not r3.card_needed) and r3.mode == AuthzMode.DENY
+                and r4.card_needed and r4.mode == AuthzMode.ASK_EVERY_TIME,
+                f"ask/allow/deny/ttl-expiry->ask")
 
     check("37. guard.keyguard: API-key剥离 bearer/envkey/pem/dict递归+审计无泄漏 (0.4.2)", t_keyguard)
     check("38. guard.authz: 三档授权 默认ask/持久化always_allow/deny (0.4.2)", t_authz)
@@ -2251,6 +2259,22 @@ if __name__ == "__main__":
                 f"hotadd/refuse/rollback/force/remove")
 
     check("42. channels.hotplug: 热插拔+滚动升级 drain超时回滚+force+排水期拒新工作 (0.4.2)", t_hotplug)
+
+    def t_cachewarm_real():
+        """43. cachewarm 真实计费：DeepSeek 价格配置 + warm/expire 方向 (0.4.3)."""
+        from schedule.cachewarm import CacheWarmer, SessionActivity, CachePrices
+        p = CachePrices.for_provider("deepseek-chat")
+        ok_price = p.warm_hit == 0.5 and p.miss_read == 2.0 and p.provider == "deepseek-chat"
+        cw = CacheWarmer(ledger="/tmp/eh_smoke_cw043.jsonl")
+        now = time.time()
+        d1 = cw.decide(SessionActivity("big", 120_000, now-30, 8, 3600), now=now)
+        d2 = cw.decide(SessionActivity("small", 8_000, now-3500, 0, 3600), now=now)
+        d3 = cw.decide(SessionActivity("zero", 0, now, 0), now=now)
+        return (ok_price and d1.decision=="warm" and d2.decision=="expire"
+                and d3.decision=="expire",
+                f"deepseek prices loaded; big={d1.decision} small={d2.decision} zero={d3.decision}")
+
+    check("43. cachewarm 真实计费: DeepSeek 价格配置+warm/expire 方向 (0.4.3)", t_cachewarm_real)
 
     total, passed = len(results), sum(1 for ok, _ in results if ok)
     print(f"\n{'='*50}\nsmoke: {passed}/{total} passed" + ("  — ALL GREEN ✅" if passed == total else "  — FAILURES ❌"))
