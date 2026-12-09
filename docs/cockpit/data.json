@@ -1,0 +1,161 @@
+{
+ "generated": "2026-12-10T00:15",
+ "org": {
+  "sectors": {
+   "rea": {
+    "name": "逆向工程事业部",
+    "agents_registered": 6,
+    "skills": 5
+   },
+   "product_studio": {
+    "name": "AI产品生产事业部",
+    "agents_registered": 3,
+    "skills": 7
+   },
+   "enterprise_legal": {
+    "name": "企业法务事业部",
+    "agents_registered": 6,
+    "skills": 14
+   },
+   "opc": {
+    "name": "一人公司运营事业部",
+    "agents_registered": 6,
+    "skills": 6
+   },
+   "game_studio": {
+    "name": "游戏工坊",
+    "agents_registered": 10,
+    "skills": 16
+   },
+   "personal_advisor": {
+    "name": "个人消费与服务顾问",
+    "agents_registered": 4,
+    "skills": 11
+   },
+   "tax_law": {
+    "name": "税务法律",
+    "agents_registered": 1,
+    "skills": 7
+   },
+   "ai_coding": {
+    "name": "AI编程事业部",
+    "agents_registered": 6,
+    "skills": 4
+   },
+   "health": {
+    "name": "健康",
+    "agents_registered": 4,
+    "skills": 9
+   },
+   "psychology": {
+    "name": "心理与情感事业部",
+    "agents_registered": 21,
+    "skills": 22
+   },
+   "k12_edu": {
+    "name": "K12教育",
+    "agents_registered": 4,
+    "skills": 20
+   },
+   "finance_invest": {
+    "name": "金融投资",
+    "agents_registered": 4,
+    "skills": 14
+   },
+   "ai_tool_factory": {
+    "name": "AI工具工厂事业部",
+    "agents_registered": 0,
+    "skills": 2
+   },
+   "reading_club": {
+    "name": "读书管家",
+    "agents_registered": 4,
+    "skills": 12
+   },
+   "toolcraft": {
+    "name": "AI工具炼化事业部",
+    "agents_registered": 5,
+    "skills": 7
+   },
+   "marketing": {
+    "name": "市场营销事业部",
+    "agents_registered": 12,
+    "skills": 11
+   },
+   "sme_services": {
+    "name": "中小企业专业服务",
+    "agents_registered": 5,
+    "skills": 11
+   },
+   "strategic_thinking": {
+    "name": "战略思维",
+    "agents_registered": 4,
+    "skills": 7
+   },
+   "life_services": {
+    "name": "生活服务管家（AI 管家平台）",
+    "agents_registered": 8,
+    "skills": 15
+   },
+   "ai_video": {
+    "name": "AI视频事业部",
+    "agents_registered": 6,
+    "skills": 21
+   },
+   "career_hr": {
+    "name": "职业与人力",
+    "agents_registered": 4,
+    "skills": 12
+   },
+   "research_course": {
+    "name": "科研与专业课件",
+    "agents_registered": 4,
+    "skills": 10
+   },
+   "guofeng": {
+    "name": "国风文化",
+    "agents_registered": 9,
+    "skills": 23
+   },
+   "legal_elsa": {
+    "name": "法律管家",
+    "agents_registered": 17,
+    "skills": 400
+   },
+   "travel": {
+    "name": "旅行事业部",
+    "agents_registered": 6,
+    "skills": 13
+   },
+   "xuanxue": {
+    "name": "玄学事业部",
+    "agents_registered": 8,
+    "skills": 8
+   },
+   "ecommerce_global": {
+    "name": "电商与出海",
+    "agents_registered": 6,
+    "skills": 14
+   },
+   "creator_ops": {
+    "name": "自媒体运营事业部",
+    "agents_registered": 8,
+    "skills": 8
+   },
+   "content_studio": {
+    "name": "内容创作",
+    "agents_registered": 6,
+    "skills": 27
+   }
+  },
+  "total_agents_registered": 196,
+  "sector_count": 29
+ },
+ "pulse": {
+  "tasks_today": 0,
+  "approvals_today": 0,
+  "gate_denies": 0,
+  "messages": 42
+ },
+ "audit": []
+}
