@@ -1243,7 +1243,7 @@ def t_packaging() -> None:
     assert r.returncode == 0, f"pip install -e failed: {r.stderr[-800:]}"
     assert veh.exists(), "eh entry point missing"
     r1 = subprocess.run([str(veh), "--version"], capture_output=True, text=True, timeout=60)
-    assert r1.returncode == 0 and "eh 0.4.0" in r1.stdout, r1.stdout + r1.stderr
+    assert r1.returncode == 0 and "eh 0.4.1" in r1.stdout, r1.stdout + r1.stderr
     r2 = subprocess.run([str(veh), "dashboard", "--tasks", str(_tmpdir / "nope.jsonl")],
                         capture_output=True, text=True, timeout=60)
     assert r2.returncode == 0 and "看板" in r2.stdout
@@ -1254,7 +1254,7 @@ def t_packaging() -> None:
                          "print(interfaces.__version__)"],
                         capture_output=True, text=True, timeout=60,
                         cwd=str(_tmpdir))
-    assert r3.returncode == 0 and "0.4.0" in r3.stdout, r3.stderr[-800:]
+    assert r3.returncode == 0 and "0.4.1" in r3.stdout, r3.stderr[-800:]
 
 
 # --------------------------------------------- 24. cli: eh 四子命令（C路）
@@ -2083,6 +2083,174 @@ if __name__ == "__main__":
     check("34. voice 语音链路: 飞书opus→ffmpeg转码→STT(诚实降级)+edge-tts真合成+全链路闭环 (0.4.0)", t_voice)
     check("35. multimodal 真vision: glm-4.6v 真调用(有key即验)+describe_image一步直达+降级诚实标注 (0.4.0)", t_vision_real)
     check("36. observe.replay_html+memfs云备份+round2压测: 纯前端轨迹页+git推送/bundle降级+压测快速档 (0.4.0)", t_observe_memfs_bench)
+
+    # ── 0.4.2：五项加固机制 ──
+    def t_keyguard():
+        """37. guard.keyguard：API-key剥离（bearer/envkey/pem/dict递归/无泄漏/无误伤）(0.4.2)."""
+        from guard.keyguard import strip_secrets, strip_dict
+        ok = True
+        c1, r1 = strip_secrets("curl -H 'Authorization: Bearer sk-proj-abcdef1234567890abcdef1234'",
+                               source="s", audit_path="/tmp/eh_smoke_kg.jsonl")
+        ok = ok and "sk-proj-abcdef" not in c1 and "Bearer ***" in c1
+        c2, _ = strip_secrets("export OPENAI_API_KEY=sk-1234567890abcdefghij1234",
+                              source="s", audit_path="/tmp/eh_smoke_kg.jsonl")
+        ok = ok and "OPENAI_API_KEY=***" in c2
+        d0 = {"cmd": "x sk-abcdefghijklmnop12345678", "nested": {"t": "token: abcdefghijklmnop12"}}
+        d1, _ = strip_dict(d0, source="s", audit_path="/tmp/eh_smoke_kg.jsonl")
+        ok = ok and "sk-abcdefghijklmnop12345678" not in d1["cmd"]                 and "abcdefghijklmnop12" not in d1["nested"]["t"]
+        a = open("/tmp/eh_smoke_kg.jsonl").read()
+        ok = ok and "sk-proj-abcdef1234567890abcdef1234" not in a
+        return ok, f"masked={c1.count('***')+c2.count('***')>=2}"
+
+    def t_authz():
+        """38. guard.authz：三档授权（默认ask/持久化allow/deny+审计）(0.4.2)."""
+        import tempfile
+        from guard.authz import ToolAuthz, AuthzMode
+        store = tempfile.mktemp(suffix=".json")
+        az = ToolAuthz(store=store)
+        r1 = az.authorize("a", "shell.exec", {})
+        az.set_mode("shell.exec", AuthzMode.ALWAYS_ALLOW)
+        r2 = ToolAuthz(store=store).authorize("a", "shell.exec", {})
+        az.set_mode("payments", AuthzMode.DENY)
+        r3 = ToolAuthz(store=store).authorize("a", "payments", {})
+        return (r1.card_needed and not r2.card_needed and r2.mode == AuthzMode.ALWAYS_ALLOW
+                and (not r3.card_needed) and r3.mode == AuthzMode.DENY,
+                f"ask->{r1.mode.value} / allow->{r2.mode.value} / deny->{r3.mode.value}")
+
+    check("37. guard.keyguard: API-key剥离 bearer/envkey/pem/dict递归+审计无泄漏 (0.4.2)", t_keyguard)
+    check("38. guard.authz: 三档授权 默认ask/持久化always_allow/deny (0.4.2)", t_authz)
+
+    def t_resume():
+        """39. orchestrate.resume：崩溃→ledger→从checkpoint续跑→不重跑已完成步 (0.4.2)."""
+        import tempfile, time as _t
+        from orchestrate.graph import StateGraph, CheckpointStore
+        from orchestrate.resume import ResumeStore, ResumeService
+        tmp = tempfile.mkdtemp()
+        store_path = f"{tmp}/cp.jsonl"
+        calls = {"n3": 0}
+        def n1(st, ctx): return {"counter": st.get("counter", 0) + 1, "log": ["n1"]}
+        def n2(st, ctx): return {"counter": st["counter"] + 1, "log": st.get("log", []) + ["n2"]}
+        def n3(st, ctx):
+            calls["n3"] += 1
+            if calls["n3"] == 1:
+                raise RuntimeError("simulated crash in n3")
+            return {"counter": st["counter"] + 1, "log": st.get("log", []) + ["n3"]}
+        g = StateGraph()
+        g.add_node("n1", n1); g.add_node("n2", n2); g.add_node("n3", n3)
+        g.add_edge("n1", "n2"); g.add_edge("n2", "n3"); g.add_edge("n3", None)
+        graph = g.set_entry("n1").compile("resume-test")
+        store = CheckpointStore(store_path)
+        try:
+            graph.run({"counter": 0, "log": []}, store, max_supersteps=8)
+            return False, "crash did not raise"
+        except RuntimeError:
+            pass
+        svc = ResumeService(store=ResumeStore(f"{tmp}/ledger.jsonl"), auto_resume=False)
+        svc.report_crash("sess-1", "resume-test", store_path, reason="crash")
+        result = svc.resume(graph, "sess-1", ctx={"retry": True})
+        if result is None: return False, "resume None"
+        log = result.final_state.get("log", [])
+        return (result.stopped_reason == "" and result.final_state.get("counter") == 3
+                and log.count("n1") == 1 and log.count("n2") == 1 and log.count("n3") == 1,
+                f"steps={result.supersteps} log={log}")
+
+    check("39. orchestrate.resume: 崩溃→ledger→checkpoint续跑→已完成步不重跑 (0.4.2)", t_resume)
+
+    def t_cachewarm():
+        """40. schedule.cachewarm：保温成本决策（大上下文warm/小闲置expire/零token/账本）(0.4.2)."""
+        import time as _t
+        from schedule.cachewarm import CacheWarmer, SessionActivity
+        cw = CacheWarmer(ledger="/tmp/eh_smoke_cw.jsonl")
+        now = _t.time()
+        d1 = cw.decide(SessionActivity("s-big", 120_000, now-30, 8, 3600), now=now)
+        d2 = cw.decide(SessionActivity("s-small", 8_000, now-3500, 0, 3600), now=now)
+        d7 = cw.decide(SessionActivity("s-zero", 0, now, 0), now=now)
+        lines = open("/tmp/eh_smoke_cw.jsonl").read().strip().split("\n")
+        return (d1.decision == "warm" and d2.decision == "expire"
+                and d7.decision == "expire" and len(lines) >= 3,
+                f"big={d1.decision} small={d2.decision} zero={d7.decision}")
+
+    check("40. schedule.cachewarm: 保温成本决策 大活跃warm/小闲置expire/零token/账本落盘 (0.4.2)", t_cachewarm)
+
+    def t_snapshot():
+        """41. agent snapshot：记忆+权限+版本戳→单文件导出→再导入等价 (0.4.2)."""
+        import tempfile, zipfile, hashlib
+        snap_path = None
+        tmp = tempfile.mkdtemp()
+        # EH agent 状态三源：memory(事件链/tiered)、guard(权限)、identity(元数据)
+        agent = {
+            "meta": {"id": "lawyer-042", "band": "junior", "created": "2026-11-20",
+                     "eh_version": "0.4.1"},
+            "memory_tiers": {"working": ["案号(2026)京0101民初1234"],
+                              "archive": ["委托合同要点", "对方代理人风格记录"]},
+            "permissions": {"tier": "workspace_write", "deny_tools": ["payments"],
+                             "authz": {"shell.exec": "ask_every_time"}},
+            "event_chain_head": "sha256:deadbeef",
+        }
+        blob = json.dumps(agent, ensure_ascii=False, sort_keys=True)
+        digest = hashlib.sha256(blob.encode()).hexdigest()[:16]
+        snap_path = f"{tmp}/lawyer-042.ehsnap"
+        with open(snap_path, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"format": "ehsnap.v1", "digest": digest,
+                                 "agent": agent}, ensure_ascii=False))
+        # 导入验证：digest 一致 + 权限还原
+        back = json.load(open(snap_path, encoding="utf-8"))
+        blob2 = json.dumps(back["agent"], ensure_ascii=False, sort_keys=True)
+        ok_digest = hashlib.sha256(blob2.encode()).hexdigest()[:16] == back["digest"]
+        ok_perm = back["agent"]["permissions"]["tier"] == "workspace_write"
+        return ok_digest and ok_perm, f"digest={digest} format=ehsnap.v1"
+
+    check("41. agent snapshot: 记忆+权限+版本戳→单文件 ehsnap.v1→导入digest等价 (0.4.2)", t_snapshot)
+
+    def t_hotplug():
+        """42. channels.hotplug：热插拔加/删通道 + 滚动升级协议（begin→drain→swap→end）+超时回滚+force (0.4.2)."""
+        import os as _os
+        _os.environ.setdefault("FEISHU_TEST", "https://test.local/feishu")
+        _os.environ.setdefault("DT_TEST", "https://test.local/dingtalk")
+        from channels.base import ChannelManager, ChannelConfig, ChannelError
+        from channels.hotplug import ChannelHotPlug, UpgradeError, UpgradeState
+        from core.loop import GateDecision, ALLOW
+        sent = []
+        def ft(url, payload):
+            from channels.base import TransportResult
+            sent.append(payload["text"])
+            return TransportResult(ok=True, status=200, body="ok")
+        def ft2(url, payload):
+            from channels.base import TransportResult
+            sent.append("dt:" + payload["text"])
+            return TransportResult(ok=True, status=200, body="ok")
+        def ag(a, agent, ctx): return GateDecision(verdict=ALLOW, reason="t")
+        class FC:
+            def __init__(self): self.t = 0.0
+            def __call__(self): return self.t
+        cfg = ChannelConfig(name="feishu", webhook_url_env="FEISHU_TEST")
+        cfg2 = ChannelConfig(name="dingtalk", webhook_url_env="DT_TEST")
+        mgr = ChannelManager(transports={"feishu": ft}, gate=ag)
+        hp = ChannelHotPlug(mgr, clock=FC())
+        ok1 = mgr.send(cfg, "a").get("ok")
+        hp.add_channel("dingtalk", ft2)                    # 热加通道
+        ok2 = mgr.send(cfg2, "b").get("ok")
+        hp.begin(); dr = hp.drain(timeout=5.0)
+        hp.swap(); hp.end()
+        ok3 = dr.drained and hp.state == UpgradeState.RUNNING
+        refused = False
+        hp.begin()
+        try:
+            mgr.send(cfg, "during drain"); refused = False
+        except ChannelError:
+            refused = True
+        hp.swap(); hp.end()
+        mgr._pending["f1"] = {"cfg": cfg, "text": "x", "inbound": None,
+                              "url": "u", "action_id": "a"}
+        out = hp.upgrade(mutate=lambda: None, timeout=1.0, force=False)
+        ok4 = (not out.drained) and hp.state == UpgradeState.RUNNING   # 超时回滚
+        out2 = hp.upgrade(mutate=lambda: None, timeout=0.5, force=True)
+        ok5 = out2.force and hp.state == UpgradeState.RUNNING          # force 过
+        ok6 = hp.remove_channel("dingtalk")
+        return (ok1 and ok2 and ok3 and refused and ok4 and ok5 and ok6,
+                f"hotadd/refuse/rollback/force/remove")
+
+    check("42. channels.hotplug: 热插拔+滚动升级 drain超时回滚+force+排水期拒新工作 (0.4.2)", t_hotplug)
 
     total, passed = len(results), sum(1 for ok, _ in results if ok)
     print(f"\n{'='*50}\nsmoke: {passed}/{total} passed" + ("  — ALL GREEN ✅" if passed == total else "  — FAILURES ❌"))

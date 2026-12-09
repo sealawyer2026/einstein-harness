@@ -9,7 +9,7 @@
 """
 
 # 版本单一事实源 = 根目录 VERSION / __init__.py；本文件仅同步该值（0.2.1 起）。
-__version__ = "0.4.0"  # 与根 VERSION/根 __init__ 单一事实源同步
+__version__ = "0.4.1"  # 与根 VERSION/根 __init__ 单一事实源同步
 
 from interfaces.bundles import Bundle, BundleError, BundleLoader, BundleRegistry, ResolvedConfig
 from interfaces.multimodal import ImageBlock, MessageContent, MultimodalComposer, VisionUnavailable

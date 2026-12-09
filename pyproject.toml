@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "einstein-harness"
-version = "0.4.0"
+version = "0.4.1"
 description = "组织化 AI 智能体运行框架 — Einstein-Harness（六层架构 + 生态接入 + 通讯通道 + 接口层）"
 readme = "README.md"
 requires-python = ">=3.10"

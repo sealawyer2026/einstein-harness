@@ -219,6 +219,8 @@ class ChannelManager:
         self.clock = clock
         #: pending_id → (channel_cfg, text, inbound)——ASK 审批闭环的挂起队列
         self._pending: dict[str, dict[str, Any]] = {}
+        #: 升级闸（hotplug 注入）：返回 False 则 send 直接拒绝（升级排水期不收新工作）
+        self.upgrade_gate: Optional[Callable[[], bool]] = None
 
     # ------------------------------------------------------------ transport
     def register_transport(self, channel: str, fn: TransportFn) -> None:
@@ -236,6 +238,8 @@ class ChannelManager:
         url = url_override or cfg.webhook_url()
         if not url:
             raise ChannelError(f"channel '{cfg.name}': no webhook url (set {cfg.webhook_url_env})")
+        if self.upgrade_gate is not None and not self.upgrade_gate():
+            raise ChannelError(f"channel '{cfg.name}': upgrade drain in progress (no new work)")
         action = OutboundAction(
             id=uuid.uuid4().hex[:10],
             tool=f"send_{cfg.name}",
