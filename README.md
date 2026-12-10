@@ -9,6 +9,21 @@
 > 设计文档：`docs/DESIGN-全量合成版.md`
 > 红线：不复制任何框架代码，只吸收思想（Pi / Kosong / OpenHands / Letta / Muse Sentinel / DSH / LangGraph / OpenAI Agents SDK）。
 
+
+## 💼 商业授权
+
+Einstein-Harness 开源（MIT）永久免费。企业级选项：
+
+| 版本 | 适用 | 定价 |
+|---|---|---|
+| 开源版 | 个人/学习/内部工具 | 免费 |
+| Professional 托管 | 技术团队 | ¥998/月 |
+| Enterprise 商用许可 | 服务商/OEM | ¥50,000/年起 |
+| **信创交付包** | 央企/国企/银行 | ¥300,000 起 |
+
+含国密 SM2/SM3/SM4、麒麟/统信适配、等保三级对照。详见 [PRICING.md](PRICING.md)。
+
+
 ## 一图看懂六层架构
 
 ```
