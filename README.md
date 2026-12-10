@@ -1,4 +1,6 @@
 # Einstein-Harness
+> **The auditable production harness** — proposal≠execution gating, append-only audit chain, SM-crypto xinchuang deployment, evolution eval pool. Built for finance/legal/government agents that cannot afford silent failures.
+
 
 ![Einstein-Harness](assets/banner.png)
 
