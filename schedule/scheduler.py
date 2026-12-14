@@ -1,9 +1,9 @@
 """schedule.scheduler — 三层触发体系：heartbeat 巡检 / cron 精确时刻 / 事件触发器。
 
-设计文档 v1.4 §1.8「时间层与主动性」落地（思想来源：OpenClaw heartbeat+cron 双层、
+设计文档 v1.4 §1.8「时间层与主动性」落地（思想来源：主控框架 heartbeat+cron 双层、
 扣子触发器定时+事件双轨、Manus Scheduled Tasks 2.0 定时带上下文；零代码复制）：
 
-- **heartbeat 层**：固定周期巡检回调（默认 30 分钟，可配）。OpenClaw 生产验证的
+- **heartbeat 层**：固定周期巡检回调（默认 30 分钟，可配）。主控框架 生产验证的
   「批量低频检查」模型——巡检函数自己决定要不要升级成动作。
 - **cron 层**：精确时刻（每日 HH:MM）或固定间隔（每 N 秒/分钟）任务。
   持久化到 JSONL，重启后重放恢复（next_fire_at 持久，错过的任务按 misfire 策略处理）。
@@ -133,7 +133,7 @@ class Scheduler:
         self,
         state_dir: str | Path,
         gate: Optional[Gate] = None,
-        heartbeat_every_seconds: int = 1800,   # 默认 30 分钟（OpenClaw 同款，可配）
+        heartbeat_every_seconds: int = 1800,   # 默认 30 分钟（主控框架 同款，可配）
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.state_dir = Path(state_dir)

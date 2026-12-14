@@ -2,7 +2,7 @@
 """providers_demo.py — real-LLM end-to-end verification (round 2 deliverable #3).
 
 Offline smoke stays deterministic in smoke.py; this script exercises the REAL
-backends (ZAI GLM via the OpenClaw local provider router, DeepSeek via the
+backends (ZAI GLM via the 主控框架 local provider router, DeepSeek via the
 official API), replacing EchoBackend for one real task:
     "让 agent 用 write_file 写一个 hello 文件"
 
@@ -33,7 +33,7 @@ def demo_zai_hello() -> None:
     tmp = Path(tempfile.mkdtemp())
     work = tmp / "ws"
     work.mkdir()
-    backend = make_zai_backend()  # local OpenClaw provider router → glm-5.3-flash
+    backend = make_zai_backend()  # local 主控框架 provider router → glm-5.3-flash
     agent = Agent(
         spec=AgentSpec(
             name="hello-writer",

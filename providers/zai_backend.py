@@ -1,7 +1,7 @@
 """providers.zai_backend — ZAI GLM backend (OpenAI-compatible endpoint).
 
 Resolves credentials in order: explicit arg → ZAI_API_KEY env →
-~/.openclaw/openclaw.json (models.providers.zai). The user's OpenClaw runs
+~/.einstein-harness/providers.json (models.providers.zai). The user's main harness runs
 GLM through a local Provider Router at 127.0.0.1:18990/v1 — that endpoint is
 the default here so the harness shares the same gateway/credentials.
 
@@ -25,7 +25,7 @@ def make_zai_backend(
     base_url: Optional[str] = None,
     **overrides: Any,
 ) -> OpenAICompatBackend:
-    """Build a GLM backend. Defaults to the local OpenClaw Provider Router."""
+    """Build a GLM backend. Defaults to the local 主控框架 Provider Router."""
     cfg = resolve_config(
         provider="zai",
         model=model,

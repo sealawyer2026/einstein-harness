@@ -2,7 +2,7 @@
 """run_crew_demo.py — 写作天团真实 LLM 端到端验证（round 3 deliverable #3）。
 
 与 providers_demo.py 同约定：离线冒烟在 smoke.py（EchoBackend 确定性），
-本脚本用真实 GLM（OpenClaw 本地 Provider Router）驱动七个 AgentSpec
+本脚本用真实 GLM（主控框架 本地 Provider Router）驱动七个 AgentSpec
 跑一个迷你任务：写一段约100字的产品文案，端到端验证七人协作。
 
 跑法: python3 workload/run_crew_demo.py

@@ -1,6 +1,6 @@
 """smoke 35 — multimodal 真vision（glm-4.6v 真调用 + 降级诚实标注）。
 
-环境自适应：有 zai key（openclaw.json 通道）→ 真 vision 调用验到内容级；
+环境自适应：有 zai key（providers.json 通道）→ 真 vision 调用验到内容级；
 无 key → 显式 VisionUnavailable 降级断言。两种环境都全绿，不出假数据。
 """
 

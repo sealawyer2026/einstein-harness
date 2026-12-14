@@ -1,4 +1,4 @@
-"""channels.dingtalk_channel — 钉钉企业机器人 webhook 通道（与飞书同构，独立于 OpenClaw）。
+"""channels.dingtalk_channel — 钉钉企业机器人 webhook 通道（与飞书同构，独立运行）。
 
 协议事实（钉钉开放平台官方口径）：
 

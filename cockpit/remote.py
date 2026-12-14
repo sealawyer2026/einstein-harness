@@ -1,7 +1,7 @@
 """cockpit.remote — L5 指挥层：远程干预接口（老板手机插话场景）。
 
 设计文档 v1.4 L5：手机远程干预 = steer / approve / deny / cancel 四动词。
-对应 OpenClaw 老板日常「在飞书插一句话改变 Agent 行为」的 harness 侧等价物。
+对应 主控框架 老板日常「在飞书插一句话改变 Agent 行为」的 harness 侧等价物。
 
 四个动词（全部落审计 JSONL，事后可查）：
   steer(task_id, text)   —— 运行中转向：指令注入任务档案，下个 gather 步生效
@@ -13,7 +13,7 @@
 
 任务档案 TaskBoard（dashboard.py）是 remote 与看板的共享事实源：
   remote.upsert 状态 → 看板下一帧立即反映 → 老板手机刷新即见。
-v0 是进程内单机接口（同机 OpenClaw 网关可直接调用）；HTTP 薄壳属于后续 wire 层。
+v0 是进程内单机接口（同机 主控框架 网关可直接调用）；HTTP 薄壳属于后续 wire 层。
 """
 
 from __future__ import annotations

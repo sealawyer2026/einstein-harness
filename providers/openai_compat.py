@@ -4,7 +4,7 @@ One honest HTTP client for OpenAI-compatible endpoints (ZAI GLM / DeepSeek both
 expose /chat/completions). Key loading order (user-approved):
     1. explicit ``api_key`` argument
     2. environment variable (``env_key_name``)
-    3. ``~/.openclaw/openclaw.json`` → models.providers.<provider>.apiKey / baseUrl
+    3. ``~/.einstein-harness/providers.json`` → models.providers.<provider>.apiKey / baseUrl
 
 No SDK dependency, no framework code: urllib only. Tool-calling follows the
 OpenAI function-calling wire format, normalized into core.agent.ModelReply so
@@ -47,9 +47,9 @@ class OpenAICompatConfig:
             self.extra_headers = {}
 
 
-def _from_openclaw_json(provider: str) -> dict[str, Any]:
-    """Read baseUrl/apiKey for a provider from the user's OpenClaw config."""
-    path = Path.home() / ".openclaw" / "openclaw.json"
+def _from_providers_json(provider: str) -> dict[str, Any]:
+    """Read baseUrl/apiKey for a provider from the user's 主控框架 config."""
+    path = Path.home() / ".einstein-harness" / "providers.json"
     if not path.exists():
         return {}
     try:
@@ -73,13 +73,13 @@ def resolve_config(
     env_key_name: Optional[str] = None,
     **overrides: Any,
 ) -> OpenAICompatConfig:
-    """Key/base resolution: explicit arg > env > openclaw.json."""
-    file_cfg = _from_openclaw_json(provider)
+    """Key/base resolution: explicit arg > env > providers.json."""
+    file_cfg = _from_providers_json(provider)
     key = api_key or (os.environ.get(env_key_name) if env_key_name else None) or file_cfg.get("api_key")
     url = base_url or file_cfg.get("base_url")
     if not key:
         raise BackendError(
-            f"no API key for provider '{provider}': pass api_key, set {env_key_name}, or configure ~/.openclaw/openclaw.json"
+            f"no API key for provider '{provider}': pass api_key, set {env_key_name}, or configure ~/.einstein-harness/providers.json"
         )
     if not url:
         raise BackendError(f"no base_url for provider '{provider}'")

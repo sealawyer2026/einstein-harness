@@ -1,7 +1,7 @@
 """providers.deepseek_backend — DeepSeek backend (OpenAI-compatible endpoint).
 
 Resolves credentials in order: explicit arg → DEEPSEEK_API_KEY env →
-~/.openclaw/openclaw.json (models.providers.deepseek). Default endpoint is the
+本机模型配置文件 ~/.einstein-harness/providers.json (models.providers.deepseek). Default endpoint is the
 official https://api.deepseek.com (verified working with the configured key).
 
 deepseek-chat: fast non-reasoning, ideal for the harness kernel loop.

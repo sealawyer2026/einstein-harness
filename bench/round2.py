@@ -42,7 +42,7 @@ def bench_sessions_10k(n_sessions: int = 10_000, heartbeat_every: int = 5,
 
     「轻量会话」口径：不跑模型 loop（排除网络噪声），量的是 harness 的
     会话登记 / 事件链 append / 元数据投影——L2 运行时自身的调度底价。
-    心跳：每会话追加 heartbeat_every 条 AgentMessage（模拟 OpenClaw heartbeat 巡检写链）。
+    心跳：每会话追加 heartbeat_every 条 AgentMessage（定时 heartbeat 巡检写链）。
     """
     from session.jsonl_session import SessionStore
     from core.events import AgentMessage

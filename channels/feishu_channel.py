@@ -1,4 +1,4 @@
-"""channels.feishu_channel — 飞书通道（开放平台事件订阅 webhook 模式，独立于 OpenClaw）。
+"""channels.feishu_channel — 飞书通道（开放平台事件订阅 webhook 模式，独立运行）。
 
 协议事实（飞书开放平台官方文档口径）：
 
